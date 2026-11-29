@@ -25,10 +25,15 @@ const SPIN_SECONDS = 90
 // DOM node is the one thing guaranteed to stall them.
 const MAX_DOTS = 256
 
-// lon/lat -> percentage across the 2x-wide wrapper. Mirrors the spherical
+// lon/lat -> percentage across the strip wrapper. The strip is four globe
+// diameters wide and one map tile is two of them (an equirectangular map is
+// 2:1), so a longitude is (lon+180)/360 of a tile and a tile is 50% of the
+// wrapper. The old *200 put every light FOUR times too far right: Los Angeles
+// rendered over Central Asia, and London and Sydney sat outside the wrapper
+// entirely, so they were never on screen at all. Mirrors the spherical
 // mapping in EarthScene.setLights: x = cos(lat)cos(lon), z = cos(lat)sin(lon),
 // reduced to the equirectangular case for a flat strip.
-const xForLon = (lon) => ((lon + 180) / 360) * 200
+const xForLon = (lon) => ((lon + 180) / 360) * 50
 const yForLat = (lat) => ((90 - lat) / 180) * 100
 
 export default function StaticEarth({ compact = false }) {
@@ -72,28 +77,38 @@ export default function StaticEarth({ compact = false }) {
           style={{ animationDuration: `${SPIN_SECONDS}s` }}
         >
           <div className="efg-land" />
-          <div className="efg-lights">
-            {dots.map((d) => (
-              <span
-                key={d.key}
-                className="efg-light"
-                style={{
-                  left: `${d.left}%`,
-                  top: `${d.top}%`,
-                  '--w': d.weight
-                }}
-              />
-            ))}
-            {youLoc && Number.isFinite(youLoc.lat) && (
-              <span
-                className="efg-light efg-light-you"
-                style={{
-                  left: `${xForLon(youLoc.lon)}%`,
-                  top: `${yForLat(youLoc.lat)}%`
-                }}
-              />
-            )}
-          </div>
+          {/* The map repeats twice across the strip, so the lights must too:
+              a single copy would leave the second half of every rotation with
+              no light on it at all. The second layer is offset by half the
+              strip - exactly one tile - so each copy sits on its own map. */}
+          {[0, 50].map((offset) => (
+            <div
+              className="efg-lights"
+              key={offset}
+              style={offset ? { left: `${offset}%` } : undefined}
+            >
+              {dots.map((d) => (
+                <span
+                  key={d.key}
+                  className="efg-light"
+                  style={{
+                    left: `${d.left}%`,
+                    top: `${d.top}%`,
+                    '--w': d.weight
+                  }}
+                />
+              ))}
+              {youLoc && Number.isFinite(youLoc.lat) && (
+                <span
+                  className="efg-light efg-light-you"
+                  style={{
+                    left: `${xForLon(youLoc.lon)}%`,
+                    top: `${yForLat(youLoc.lat)}%`
+                  }}
+                />
+              )}
+            </div>
+          ))}
         </div>
         {/* Sphere shading and atmosphere sit above the spin and stay put. */}
         <div className="efg-shade" />

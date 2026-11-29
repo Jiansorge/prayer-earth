@@ -1833,12 +1833,20 @@ html[dir='rtl'] .chooser-arrow.right {
 }
 
 /* Two copies of the map side by side, slid leftwards: the classic CSS globe.
-   200% width with the map at 50% means the repeat is seamless. */
+   The strip is FOUR globe-diameters wide and each map tile is half of it (two
+   diameters), because an equirectangular map is 2:1. At the old 200% a tile
+   was one diameter SQUARE: 360° of longitude was squeezed into the disc,
+   which stretched every continent to roughly twice its correct height and
+   packed the whole world's coastline detail into half the horizontal
+   resolution - the "low res" globe on devices that take this path. Now the
+   disc shows a 180° hemisphere like the live WebGL globe, and the map lands
+   near 1:1 on device pixels. Two tiles at 50% still make the repeat seamless,
+   and -50% of the strip is still exactly one tile. */
 .efg-spin {
   position: absolute;
   top: 0;
   left: 0;
-  width: 200%;
+  width: 400%;
   height: 100%;
   animation-name: efg-rotate;
   animation-timing-function: linear;
@@ -1851,11 +1859,17 @@ html[dir='rtl'] .chooser-arrow.right {
   to   { transform: translateX(-50%); }
 }
 
-/* prefers-reduced-motion: the spin is decorative, so drop it and centre the map. */
+/* prefers-reduced-motion: the spin is decorative, so drop it and hold the map
+   on the middle of the first tile (Greenwich centred). The width must stay at
+   400% - the old rule also set width:100%, which shrank the tile back to a
+   squashed square and showed the whole world twice across the disc. The strip
+   is four diameters, so -12.5% of it is one diameter: the visible window then
+   spans diameters 0.5..1.5, centred on 1.0, which is the middle of tile one -
+   longitude 0. */
 @media (prefers-reduced-motion: reduce) {
   .efg-spin {
     animation: none;
-    width: 100%;
+    transform: translateX(-12.5%);
   }
 }
 

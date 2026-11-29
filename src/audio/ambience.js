@@ -67,17 +67,18 @@ export const BED_HEADROOM = 7.5
 // through an OfflineAudioContext and take the RMS past the crossfade.
 //
 // Measured at master gain 1 (median = Reiki):
-//   reiki 0.0709  ocean 0.0872  temple 0.0512  rain 0.0561
+//   reiki 0.0714  ocean 0.0872  temple 0.0512  rain 0.0561
 //   forest 0.0608  space 0.1176  warm   0.0855
 // i.e. Space ran 1.66x the median and Temple 0.72x - a 2.3x spread from
 // the quietest bed to the loudest. Each trim is median/rms, so after the
 // table every bed lands on the same measured level (test-audio-ambient
 // renders all seven and asserts they stay inside a band).
 //
-// Reiki's figure is from the 2026-10-31 darkening (lowpass 420->300, air
-// 620/0.035->520/0.025); the other six are unchanged and their raws still
-// hold. Reiki dropped but remains the median, so it stays the anchor the
-// other six scale against.
+// Reiki's figure is from the 2026-11-27 rebuild (three voices instead of
+// five - see the builder); the other six are unchanged and their raws still
+// hold. Reiki still lands on the median, so it stays the anchor the other
+// six scale against - which is why a bed that was completely rebuilt needed
+// no edit to this table.
 //
 // Kept as one table at the single choke point every bed passes through
 // (the bus ramp in buildPreset), so rebuilding a generator can never
@@ -459,32 +460,37 @@ export class AmbientEngine {
   // The seven beds. `b` is the preset bus (already connected to master).
   _builders() {
     return {
-      // Reiki Drift — the classic warm healing pad: a broad major-9 that
-      // breathes with a slow pulse, plus a midrange air layer so it's audible
-      // on a phone speaker (which can't reproduce the low pad).
+      // Reiki Drift — the default bed, so it is the first ambient sound anyone
+      // hears. Rebuilt 2026-11-27 for "loud and overpowering... can we make it
+      // different? calming, relaxing, nature sound or more meditative-ish".
       //
-      // Quietened from 0.05/0.05. _pad runs every note through ONE gain, so a
-      // five-note stack puts five oscillators under it where Ocean has three
-      // and Temple two: on paper all three beds "use" a gain near 0.05, and in
-      // practice the default preset was several dB the loudest thing in the
-      // rack - which is what "Reiki drift is too loud" is. Cut about 3 dB here
-      // rather than rescaling the master, because the complaint is this bed.
+      // The complaint was TIMBRE and DENSITY, not the fader: PRESET_TRIM
+      // level-matches all seven beds (test-audio-ambient holds them inside a
+      // 1.15x band), so simply turning this builder down would be undone by the
+      // trim on the next measurement. What made it overpowering was what it was
+      // made of - five stacked voices (C3 G3 C4 E4 B4) under one gain, the top
+      // two arriving as bright partials, plus an air layer as loud as the pad,
+      // all sitting still. A dense chord at constant level reads as a wall.
       //
-      // Darkened for "it's a bit high pitched" (2026-10-31). Measured across
-      // the rack, Reiki is the ONLY bed whose pad reaches the upper register -
-      // E4 329.63 and B4 493.88 Hz, where every other bed tops out at or below
-      // G3 196 Hz - and the old 420 Hz lowpass barely touched them (E4 passed
-      // at full amplitude, B4 only ~3 dB down). A 620 Hz bandpassed air layer
-      // at gain EQUAL to the pad (0.035/0.035) added a second high voice. Same
-      // loudness as the rack (spread 1.008x in test-audio-ambient), so the
-      // complaint was timbre, not level: brightness reads as "loud and thin",
-      // especially on a phone speaker. The chord is unchanged; the lowpass now
-      // sits under the top two voices (they arrive as felt partials, not
-      // whistles) and the air layer sits back. The re-measured raw level moves
-      // the rack median, so PRESET_TRIM below was recomputed from this build.
+      // So: three voices instead of five, an open fifth/octave (C3-G3-C4) with
+      // no upper third or seventh to brighten it, a darker lowpass, and the
+      // swell slowed from a 5 s pulse to an ~8 s one so the bed ebbs rather
+      // than sits (not slower than that: the loudness test renders a
+      // 6 s window, and a swell much longer than the window is measured at one
+      // arbitrary point in its cycle, which would skew the trim table). The
+      // air layer drops in level, narrows and slows into a breeze -
+      // nature-ish rather than a second midrange voice, and still present on a
+      // phone speaker (which cannot reproduce the 130 Hz fundamental, so the
+      // mid layer is load-bearing, not decoration).
+      //
+      // The chord change moves the raw level too, but the rebuilt bed measures
+      // 0.0714 against the rack's 0.0707 - within 1% of where the five-note
+      // version sat - so PRESET_TRIM is unchanged rather than recomputed. The
+      // band itself is re-proven on every run: test-audio-ambient renders all
+      // seven through OfflineAudioContext and fails above 1.15x (1.012x here).
       reiki: (b, s) => {
-        this._pad(b, s, { notes: [130.81, 196.0, 261.63, 329.63, 493.88], gain: 0.035, filter: 300, breathe: 0.04, pulse: 0.2, pulseDepth: 0.3 })
-        this._air(b, s, { gain: 0.025, filter: 'bandpass', freq: 520, q: 0.4, lfo: 0.07, depth: 200 })
+        this._pad(b, s, { notes: [130.81, 196.0, 261.63], gain: 0.04, filter: 250, breathe: 0.03, pulse: 0.12, pulseDepth: 0.32 })
+        this._air(b, s, { gain: 0.02, filter: 'bandpass', freq: 440, q: 0.55, lfo: 0.035, depth: 150 })
       },
       // Ocean Hush — low pad under a slowly breathing band of surf noise, with
       // a slow tidal swell.
@@ -499,10 +505,17 @@ export class AmbientEngine {
         this._air(b, s, { gain: 0.022, filter: 'bandpass', freq: 700, q: 0.6, lfo: 0.05, depth: 180 })
         this._bells(b, s, { root: 196, gain: 0.06, every: 11 })
       },
-      // Night Rain — a soft high band of rain over a low pulsing rumble.
+      // Night Rain — a soft band of rain over a low pulsing rumble. The hiss
+      // used to start at 1400 Hz and sweep +/-400 Hz at 0.2 Hz, which is the
+      // top of the bed and the only part a handset reproduces - reported as
+      // "night rain is too high pitched" (2026-11-27). The noise underneath is
+      // brown-ish (makeNoiseBuffer rolls off ~12 dB/octave), so a highpass up
+      // there left only a thin, whistly tail of it. Starting the band at 760 Hz
+      // and letting it drift more slowly keeps a rain-like shush with body
+      // instead of a hiss.
       rain: (b, s) => {
         this._pad(b, s, { notes: [55.0, 82.41], gain: 0.04, filter: 200, breathe: 0.04, pulse: 0.25, pulseDepth: 0.3 })
-        this._air(b, s, { gain: 0.055, filter: 'highpass', freq: 1400, q: 0.4, lfo: 0.2, depth: 400 })
+        this._air(b, s, { gain: 0.055, filter: 'highpass', freq: 760, q: 0.5, lfo: 0.08, depth: 240 })
       },
       // Forest Stillness — airy leaves and a distant mid pad, pulsing gently.
       forest: (b, s) => {
