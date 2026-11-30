@@ -67,18 +67,26 @@ export const BED_HEADROOM = 7.5
 // through an OfflineAudioContext and take the RMS past the crossfade.
 //
 // Measured at master gain 1 (median = Reiki):
-//   reiki 0.0714  ocean 0.0872  temple 0.0512  rain 0.0561
+//   reiki 0.0714  ocean 0.1070  temple 0.0512  rain 0.0688
 //   forest 0.0608  space 0.1176  warm   0.0855
-// i.e. Space ran 1.66x the median and Temple 0.72x - a 2.3x spread from
-// the quietest bed to the loudest. Each trim is median/rms, so after the
-// table every bed lands on the same measured level (test-audio-ambient
-// renders all seven and asserts they stay inside a band).
+// Each trim is median/rms, so after the table every bed lands on the same
+// measured level (test-audio-ambient renders all seven and asserts they stay
+// inside a band).
+//
+// Ocean and Rain were re-measured on 2026-11-29 after their builders were
+// retuned for the "too much wind" and "harsh" reports. Both moved the SAME
+// way: air gain down, pad gain up. Because _pad sums every note under one
+// gain and a sine converts gain to RMS far more efficiently than filtered
+// noise does, the pad dominates the measurement - so raising it pushed both
+// raws up ~23% (Ocean 0.0872 -> 0.1070, Rain 0.0561 -> 0.0688) even though
+// each bed's air layer got quieter. That is the rack working as intended: the
+// raw moves, the trim absorbs it, and what actually changes for the listener
+// is the air-to-pad BALANCE (Rain's effective air 0.069 -> 0.040, Ocean's
+// 0.061 -> 0.030) - which is the part that was complained about.
 //
 // Reiki's figure is from the 2026-11-27 rebuild (three voices instead of
-// five - see the builder); the other six are unchanged and their raws still
-// hold. Reiki still lands on the median, so it stays the anchor the other
-// six scale against - which is why a bed that was completely rebuilt needed
-// no edit to this table.
+// five - see the builder) and is unchanged, so it stays the anchor the other
+// six scale against.
 //
 // Kept as one table at the single choke point every bed passes through
 // (the bus ramp in buildPreset), so rebuilding a generator can never
@@ -86,11 +94,11 @@ export const BED_HEADROOM = 7.5
 // AudioContext - same pattern as BED_HEADROOM and ceilingCurve.
 export const PRESET_TRIM = {
   reiki: 1,
-  ocean: 0.81,
-  temple: 1.38,
-  rain: 1.26,
+  ocean: 0.67,
+  temple: 1.4,
+  rain: 1.04,
   forest: 1.17,
-  space: 0.6,
+  space: 0.61,
   warm: 0.83
 }
 
@@ -494,9 +502,18 @@ export class AmbientEngine {
       },
       // Ocean Hush — low pad under a slowly breathing band of surf noise, with
       // a slow tidal swell.
+      //
+      // The air layer was 0.075 (the loudest of the seven) bandpassed at
+      // 500 Hz sweeping +/-260 Hz - which is precisely the band and the motion
+      // a listener identifies as WIND, reported as "too much wind" (2026-11-29).
+      // Surf is a wash, not a howl: the band moves up out of the low roar, the
+      // sweep halves so it breathes instead of gusting, and the level drops so
+      // the pad carries the body. Gains move against each other (air down, pad
+      // up) rather than together, because PRESET_TRIM equalises the rack - an
+      // overall level change would just be undone at the bus.
       ocean: (b, s) => {
-        this._pad(b, s, { notes: [65.41, 98.0, 130.81], gain: 0.05, filter: 300, breathe: 0.045, pulse: 0.13, pulseDepth: 0.4 })
-        this._air(b, s, { gain: 0.075, filter: 'bandpass', freq: 500, q: 0.5, lfo: 0.05, depth: 260 })
+        this._pad(b, s, { notes: [65.41, 98.0, 130.81], gain: 0.062, filter: 330, breathe: 0.045, pulse: 0.13, pulseDepth: 0.4 })
+        this._air(b, s, { gain: 0.045, filter: 'bandpass', freq: 780, q: 0.6, lfo: 0.04, depth: 150 })
       },
       // Temple Bowl — near-silence under rare, resonant bowl strikes; the slow
       // pad pulse keeps a gentle heartbeat under the rare bells.
@@ -513,9 +530,20 @@ export class AmbientEngine {
       // there left only a thin, whistly tail of it. Starting the band at 760 Hz
       // and letting it drift more slowly keeps a rain-like shush with body
       // instead of a hiss.
+      //
+      // Still reported as "too loud or high pitched, just kind of a harsh
+      // sound" (2026-11-29), and the reason is the filter TYPE: a highpass has
+      // no upper edge, so 760 Hz was a shelf running all the way to Nyquist -
+      // every remaining top octave of the brown noise came through as one thin
+      // bright layer, and at 0.055 it was louder than the pad underneath it.
+      // A bandpass keeps a shush but puts a ceiling on it (the band tops out
+      // near 2.5 kHz and falls away above), the air drops below the pad, and
+      // the pad gains the body back - so the bed gets quieter AND darker at
+      // once, which is what "less harsh" means here. The overall level is
+      // unchanged by design: PRESET_TRIM re-equalises the rack on the bus.
       rain: (b, s) => {
-        this._pad(b, s, { notes: [55.0, 82.41], gain: 0.04, filter: 200, breathe: 0.04, pulse: 0.25, pulseDepth: 0.3 })
-        this._air(b, s, { gain: 0.055, filter: 'highpass', freq: 760, q: 0.5, lfo: 0.08, depth: 240 })
+        this._pad(b, s, { notes: [55.0, 82.41], gain: 0.05, filter: 230, breathe: 0.04, pulse: 0.25, pulseDepth: 0.3 })
+        this._air(b, s, { gain: 0.038, filter: 'bandpass', freq: 1300, q: 0.55, lfo: 0.06, depth: 200 })
       },
       // Forest Stillness — airy leaves and a distant mid pad, pulsing gently.
       forest: (b, s) => {

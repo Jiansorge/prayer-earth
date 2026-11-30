@@ -1827,11 +1827,6 @@ html[dir='rtl'] .chooser-arrow.right {
     0 0 140px rgba(120, 90, 200, 0.14);
 }
 
-.earth-fallback-compact .efg {
-  width: min(74vmin, 92vw);
-  opacity: 0.75;
-}
-
 /* Two copies of the map side by side, slid leftwards: the classic CSS globe.
    The strip is FOUR globe-diameters wide and each map tile is half of it (two
    diameters), because an equirectangular map is 2:1. At the old 200% a tile
@@ -1874,7 +1869,15 @@ html[dir='rtl'] .chooser-arrow.right {
 }
 
 /* The mask is white land on black ocean. `screen` keeps the land and lets the
-   ocean body through, and the filter tints white into the app's own green. */
+   ocean body through, and the filter tints white into the app's own green.
+
+   opacity used to be 0.5, which put the land/ocean edge that reaches the
+   screen at 13 of 255 levels (~5%) once the card's rgba(15,20,48,0.7) has
+   taken its 70% - a sharp edge at 5% amplitude reads as a smudge, and that is
+   what was reported as the "low res" globe on this path. Raising only the land
+   (rather than .efg, which would lift the ocean too and eat the prayer text's
+   contrast) buys the coastline back without brightening the ground the words
+   sit on. */
 .efg-land {
   position: absolute;
   top: 0;
@@ -1886,7 +1889,7 @@ html[dir='rtl'] .chooser-arrow.right {
   background-repeat: repeat-x;
   mix-blend-mode: screen;
   filter: grayscale(1) sepia(0.5) saturate(1.6) hue-rotate(88deg) brightness(0.85);
-  opacity: 0.5;
+  opacity: 0.85;
 }
 
 .efg-lights {
@@ -1927,7 +1930,12 @@ html[dir='rtl'] .chooser-arrow.right {
 }
 
 /* Sphere shading: lit from the upper left, falling into shadow lower right, so
-   a flat strip still reads as a sphere. Static - it must not spin. */
+   a flat strip still reads as a sphere. Static - it must not spin.
+
+   The lower-right shadow was 0.72 and the atmosphere's inset shadows 0.55/0.6;
+   stacked, they crushed most of a hemisphere to near-black, which hid the very
+   coastline detail the 400% strip was fixed to expose. Pulled back to keep the
+   sphere round while letting the land read through it. */
 .efg-shade {
   position: absolute;
   inset: 0;
@@ -1935,7 +1943,7 @@ html[dir='rtl'] .chooser-arrow.right {
   pointer-events: none;
   background:
     radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 46%),
-    radial-gradient(circle at 68% 78%, rgba(2, 6, 18, 0.72) 0%, rgba(2, 6, 18, 0) 58%);
+    radial-gradient(circle at 68% 78%, rgba(2, 6, 18, 0.55) 0%, rgba(2, 6, 18, 0) 58%);
 }
 
 .efg-atmo {
@@ -1945,14 +1953,19 @@ html[dir='rtl'] .chooser-arrow.right {
   pointer-events: none;
   box-shadow:
     inset 0 0 0 1px rgba(127, 201, 160, 0.32),
-    inset 0 0 34px rgba(10, 30, 24, 0.55),
-    inset -22px -18px 48px rgba(0, 0, 0, 0.6);
+    inset 0 0 34px rgba(10, 30, 24, 0.42),
+    inset -22px -18px 48px rgba(0, 0, 0, 0.45);
 }
 
-/* The backdrop variant sits behind the prayer view, so it is dimmer. */
+/* The backdrop variant sits behind the prayer view, so it is dimmer than the
+   base 0.75 - but 0.5 left the disc barely separable from the starfield behind
+   the card. This is the ONLY compact rule: a second copy of this selector used
+   to sit above it with opacity 0.75 and width 92vw, and since both are
+   same-specificity the later one silently won, leaving the first as dead code
+   that looked like the value in charge. */
 .earth-fallback-compact .efg {
   width: min(74vmin, 96vw);
-  opacity: 0.5;
+  opacity: 0.62;
 }
 
 /* static (reduced-motion / low-power) starfield: sits where the live WebGL
