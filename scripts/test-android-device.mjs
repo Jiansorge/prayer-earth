@@ -347,7 +347,17 @@ const testTaras = async () => {
   const switched = await cdp.evaluate(`(() => { const chip = [...document.querySelectorAll('.chooser .chip')].find((node) => node.innerText.includes('Twenty-One')); if (!chip) return false; chip.click(); return true })()`)
   await cdp.waitFor(`window.__store?.getState().prayerId === '21-taras-praise' && document.querySelector('.prayer-title')?.innerText.includes('Twenty-One') && !!document.querySelector('.ctrl-btn.play')`, 10000)
   check('switching from mani to 21 Taras selects the new prayer', !!switched, `switched=${switched}`)
-  await cdp.evaluate(`document.querySelector('.ctrl-btn.play')?.click()`)
+  // Choosing a prayer starts it now, so playback may already be ON 21 Taras
+  // when this line runs - and play pressed against the prayer that is already
+  // speaking PAUSES it, which would make the wait below hang for its full
+  // timeout. Only press play when the pick has not landed playback yet (the
+  // pendingPlay handover runs 60ms after the tap, so this normally resolves
+  // long before the first poll).
+  const alreadyOn = await cdp.waitFor(
+    `(() => { const s = window.__store.getState(); return s.playing && s.playingPrayerId === '21-taras-praise' })()`,
+    8000
+  )
+  if (!alreadyOn) await cdp.evaluate(`document.querySelector('.ctrl-btn.play')?.click()`)
   const started = await cdp.waitFor(`window.__speech?.job?.active === true && (window.__speech.cloudAudio || window.__speech.cloudSource)`, 15000)
   const state = await cdp.evaluate(`(() => { const sp = window.__speech; return { mode: sp?.job?.mode || null, source: !!sp?.cloudSource, element: !!sp?.cloudAudio, manifestVoices: sp?._manifestData?.prayers?.['21-taras-praise']?.voices?.length || 0 } })()`)
   const samples = []

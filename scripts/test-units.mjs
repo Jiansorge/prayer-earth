@@ -1792,7 +1792,7 @@ const stripComments = (text) =>
   check(
     'viewing a prayer without picking it still keeps the old one playing',
     openOnly.length > 0 && !/pendingPlay/.test(openOnly),
-    'deep links and related chips are navigation, not a request to speak'
+    'deep links are navigation, not a request to speak - openPrayer must stay unarmed so a shared link never hijacks what is already playing'
   )
 
   const chosenAt = pickPbSrc.indexOf('export function playChosenPrayer')

@@ -1117,6 +1117,11 @@ html[dir='rtl'] .chooser-arrow.right {
   position: relative;
   flex: 1 1 0;
   min-height: 0;
+  /* The card now sits inside a ROW (.prayer-body) rather than directly in the
+     page's column. In a row, min-width:auto pins an item to its longest
+     unbreakable word, which would overflow a narrow phone where the old
+     column stretch simply forced it to the available width. 0 restores that. */
+  min-width: 0;
   overflow-y: auto;
   /* Keep this region's scroll to itself. Without it the gesture chains to the
      document behind it and the browser waits to decide which one moves, which
@@ -1135,6 +1140,105 @@ html[dir='rtl'] .chooser-arrow.right {
     rgba(15, 20, 48, 0.7);
   border: 1px solid rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(14px);
+}
+
+/* The row holding the card and, on a wide window, the two margins beside it.
+   flex:1 + min-height:0 is the job .prayer-stage used to hold in the page's
+   column: the wrapper now owns the vertical space and the card stretches
+   across it, so the scrolling region is exactly as tall as it was before. */
+.prayer-body {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+}
+
+/* Previous/next live in the margins - and do not exist below 1200px, where
+   the card fills the row and there is no margin to give. 1200px is where the
+   gap beside a 1000px card reaches ~78px each side: well past the 24px WCAG
+   2.2 floor and large enough to hit without aiming. No phone matches it, which
+   is the point - this is a wide-screen affordance. */
+.prayer-edge {
+  display: none;
+}
+
+@media (min-width: 1200px) {
+  /* Cap the card at a readable measure. Its text used to run to the far edge
+     of a 1556px window and fill only the left half of it; the rest was empty
+     card that read as a mistake rather than as space. */
+  .prayer-stage {
+    max-width: 1000px;
+  }
+
+  .prayer-edge {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    /* Exactly the gap the centred card leaves, so target and card abut with
+       no sliver of dead space between them. */
+    width: calc((100% - 1000px) / 2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .prayer-edge.left {
+    left: 0;
+  }
+
+  .prayer-edge.right {
+    right: 0;
+  }
+
+  /* At the ends of the list there is no neighbour. Hidden rather than shown
+     greyed out, and display:none rather than opacity:0 so it also leaves the
+     tab order and the accessibility tree instead of lingering in both. */
+  .prayer-edge.off {
+    display: none;
+  }
+}
+
+/* The glyph sits on its own opaque disc for the reason the chooser's arrows
+   do: it is text over a live globe backdrop, and axe reads colour contrast off
+   whatever is directly behind it. --bg-1 is opaque, so that reading is fixed
+   instead of depending on where the planet happens to be at scan time. The
+   72px disc is the target; the transparent strip around it is one too. */
+.prayer-edge-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: var(--bg-1);
+  color: var(--ink-dim);
+  font-size: 40px;
+  line-height: 1;
+  transition: color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.prayer-edge:not(.off):hover .prayer-edge-glyph,
+.prayer-edge:not(.off):focus-visible .prayer-edge-glyph {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
+/* Previous is the direction the list runs backwards in, which is the left in
+   LTR and the right in RTL - the same swap the chooser's own arrows make. */
+html[dir='rtl'] .prayer-edge.left {
+  left: auto;
+  right: 0;
+}
+
+html[dir='rtl'] .prayer-edge.right {
+  right: auto;
+  left: 0;
 }
 
 .prayer-stage .prayer-title {

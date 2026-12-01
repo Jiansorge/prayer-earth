@@ -12,7 +12,8 @@ import WebSocket from 'ws'
 //   C. playback basics: play / pause / resume / stop via real buttons
 //   D. background playback: a prayer keeps playing + counting while you
 //      browse Home and Earth (the core feature)
-//   E. changing prayers stops the old one (picker, chips, deep links)
+//   E. changing prayers moves playback onto the new one (picker, chips);
+//      deep links keep the old one playing until play is pressed
 //   F. footer play/stop from any view
 //   G. pause/stop semantics + stress: rapid toggles, mid-prayer switch,
 //      loop + voice toggles, no exceptions, consistent final state
@@ -230,8 +231,8 @@ jb = await job()
 ok('D8 pressing play switches to the new prayer', s.playing && s.playingPrayerId === 'metta' && jb.has, `ppid=${s.playingPrayerId} job=${jb.has}`)
 ok('D9 no exceptions through background flows', excCount() === 0, `exc=${excCount()}`)
 
-// ---------- E. CHANGING PRAYERS STOPS THE OLD ----------
-console.log('\n== E. changing prayers stops the old ==')
+// ---------- E. CHANGING PRAYERS MOVES PLAYBACK ----------
+console.log('\n== E. changing prayers moves playback onto the new one ==')
 // E1 via picker - picking IS a play: the chosen prayer now starts speaking on
 // its own, which necessarily means the old one stopped first.
 await evaljs(`window.__store.getState().openPrayerPicker('christianity')`)
@@ -258,8 +259,20 @@ await sleep(300)
 const chipOk = await evaljs(`(() => { const chip = Array.from(document.querySelectorAll('.chip')).find(c => c.className.includes('chip') && !c.className.includes('on') && !c.className.includes('chip-all')); if (!chip) return false; chip.click(); return true })()`)
 ok('E2a a different prayer chip is available', !!chipOk)
 await waitFor(`window.__store.getState().prayerId !== 'metta'`, 6000)
+// Choosing a prayer means hearing it, so the switch now MOVES playback rather
+// than dropping it: the old prayer stops and the chosen one starts (the same
+// contract the full picker already held). Wait for the handover instead of
+// asserting the old silent outcome - the start is armed 60ms after the tap.
+await waitFor(
+  `window.__store.getState().playing && window.__store.getState().playingPrayerId && window.__store.getState().playingPrayerId === window.__store.getState().prayerId`,
+  8000
+)
 s = await S()
-ok('E2b chip switch stopped the old prayer', !s.playing && s.playingPrayerId === null, `playing=${s.playing} ppid=${s.playingPrayerId} prayerId=${s.prayerId}`)
+ok(
+  'E2b chip switch moved playback onto the new prayer',
+  s.playing && s.playingPrayerId === s.prayerId && s.playingPrayerId !== 'metta',
+  `playing=${s.playing} ppid=${s.playingPrayerId} prayerId=${s.prayerId}`
+)
 
 // E3 via deep link: viewing a different prayer keeps background playback;
 // pressing play on the new one switches to it (same contract as the chips)

@@ -3,9 +3,8 @@
 // piece of it exists to move that one list.
 import React, { useEffect, useRef, useState } from 'react'
 import { useT, prayerTitle } from '../i18n.js'
-import { useStore } from '../store.js'
 
-export default function PrayerChooser({ spirit, spiritId, prayerId, prayerCounts, stopJob, openPrayer, openPrayerPicker }) {
+export default function PrayerChooser({ spirit, spiritId, prayerId, prayerCounts, selectPrayer, openPrayerPicker }) {
   const t = useT()
 
   // Keep the chosen prayer's chip in view when switching prayers or traditions.
@@ -78,14 +77,15 @@ aria-label={t('prayer.prev')}
           ☰ <span className="chip-all-label">{t('picker.all')}</span>
         </button>
         {(spirit.prayers || []).map((p) => (
+          // Choosing a prayer means hearing it, so a chip goes through the same
+          // handler the side margins use rather than navigating on its own: the
+          // page stops whatever else is speaking and starts this one. The handler
+          // also does nothing beyond navigating when this chip is already the
+          // prayer playing, so re-tapping never loses the place.
           <button
             key={p.id}
             className={`chip ${p.id === prayerId ? 'on' : ''}`}
-            onClick={() => {
-              const cur = useStore.getState()
-              if (cur.playingPrayerId && cur.playingPrayerId !== p.id) stopJob()
-              openPrayer(spiritId, p.id)
-            }}
+            onClick={() => selectPrayer(spiritId, p.id)}
           >
             {prayerTitle(t, p.id, p.title)}
             <span className={`chip-count ${p.id === prayerId ? 'on' : ''}`}>

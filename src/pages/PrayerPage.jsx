@@ -9,6 +9,7 @@ import Sparkles from '../components/Sparkles.jsx'
 import { applyVolumes } from '../audio/volumes.js'
 import { shareLink, showManualCopy } from '../shared/share.js'
 import { CANONICAL_ORIGIN } from '../shared/canonical.js'
+import { playChosenPrayer } from '../playback.js'
 import PrayerToasts from '../components/PrayerToasts.jsx'
 import PrayerBackRow from '../components/PrayerBackRow.jsx'
 import PrayerChooser from '../components/PrayerChooser.jsx'
@@ -83,6 +84,19 @@ const countedRef = useRef(false)
   const [celebration, setCelebration] = useState(0)
   const celebrationTimer = useRef(null)
   const prayer = spirit ? (spirit.prayers || []).find((p) => p.id === prayerId) : null
+  // This tradition's list and where the shown prayer sits in it, so the side
+  // margins can offer the neighbours. Named previousPrayer rather than
+  // prevPrayer on purpose: the joined-toast effect below already declares a
+  // local prevPrayer holding the previous PRAYER ID (a string), and two
+  // different things going by one name in the same component is how the next
+  // reader comes to treat a prayer object as an id.
+  const prayerList = spirit?.prayers || []
+  const prayerIndex = prayerList.findIndex((p) => p.id === prayerId)
+  // Clamped at both ends rather than wrapping. Jumping from the first prayer to
+  // the last because someone tapped "previous" is a surprise, and the chooser's
+  // own arrows already set the precedent of going no further than the list does.
+  const previousPrayer = prayerIndex > 0 ? prayerList[prayerIndex - 1] : null
+  const nextPrayer = prayerIndex >= 0 && prayerIndex < prayerList.length - 1 ? prayerList[prayerIndex + 1] : null
   const [, reload] = useState(0)
   useEffect(() => {
     if (spiritId && !spirit?.prayers) loadSpirit(spiritId).then(() => reload((x) => x + 1))
@@ -351,6 +365,29 @@ setChantMode(false)
     ambient.stop()
   }
 
+  // Selecting a prayer means hearing it: the contract the full picker already
+  // holds (see PickerRow.open), now also held by the chips and the side
+  // margins so every way of choosing a prayer behaves the same way.
+  //
+  // Two ordering rules make this safe rather than racy:
+  //   - stopJob comes FIRST because it clears pendingPlay. It is synchronous,
+  //     so the clear is guaranteed to land before playChosenPrayer arms its own
+  //     flag. The picker has to await stopPlayback for the same reason, but it
+  //     runs where this page may not be mounted; stopJob is the page-local stop
+  //     and also resets the spinner/phrase/chant state a switch leaves behind.
+  //   - choosing the prayer already speaking only navigates. It must never
+  //     restart, or a tap meant to look at a prayer would throw away the place
+  //     the listener was in (including when it is merely paused).
+  const selectPrayer = (sid, pid) => {
+    const cur = useStore.getState()
+    if (cur.playingPrayerId === pid) {
+      openPrayer(sid, pid)
+      return
+    }
+    if (cur.playingPrayerId) stopJob()
+    playChosenPrayer(sid, pid)
+  }
+
   // Count prayer seconds while playing, through the shared store clock so the
   // count keeps running even when this page isn't on screen. The page itself
   // only ever shows the number after the prayer finishes (the clock is stopped
@@ -464,9 +501,35 @@ setChantMode(false)
       <PrayerToasts joinedToast={joinedToast} prayerCount={prayerCount} reflection={reflection} prayerToday={prayerToday} />
       <PrayerBackRow spirit={spirit} prayer={prayer} closePrayer={closePrayer} playing={playing} paused={paused} people={people} favorite={favorite} toggleFavorite={toggleFavorite} share={share} copied={copied} />
 
-      <PrayerChooser spirit={spirit} spiritId={spiritId} prayerId={prayerId} prayerCounts={prayerCounts} stopJob={stopJob} openPrayer={openPrayer} openPrayerPicker={openPrayerPicker} />
+      <PrayerChooser spirit={spirit} spiritId={spiritId} prayerId={prayerId} prayerCounts={prayerCounts} selectPrayer={selectPrayer} openPrayerPicker={openPrayerPicker} />
 
-      <PrayerStage key={prayer.id} prayer={prayer} phrases={phrases} active={active} rtl={rtl} locale={locale} chantMode={chantMode} chantReason={chantReason} playing={playing} finished={finished} elapsed={elapsed} setFinished={setFinished} prayerCount={prayerCount} spiritCount={spiritCount} spirit={spirit} prayerToday={prayerToday} />
+      {/* The card plus the two margins that flank it. The margins only exist
+          when the window is wide enough for them to be a real target; below
+          that the card fills the row and these render nothing at all, so they
+          can never overlap the card's own edges on a phone. */}
+      <div className="prayer-body">
+        <button
+          className={`prayer-edge left ${previousPrayer ? '' : 'off'}`}
+          onClick={() => previousPrayer && selectPrayer(spiritId, previousPrayer.id)}
+          disabled={!previousPrayer}
+          aria-label={t('prayer.prev')}
+          title={t('prayer.prev')}
+        >
+          <span className="prayer-edge-glyph" aria-hidden="true">‹</span>
+        </button>
+
+        <PrayerStage key={prayer.id} prayer={prayer} phrases={phrases} active={active} rtl={rtl} locale={locale} chantMode={chantMode} chantReason={chantReason} playing={playing} finished={finished} elapsed={elapsed} setFinished={setFinished} prayerCount={prayerCount} spiritCount={spiritCount} spirit={spirit} prayerToday={prayerToday} />
+
+        <button
+          className={`prayer-edge right ${nextPrayer ? '' : 'off'}`}
+          onClick={() => nextPrayer && selectPrayer(spiritId, nextPrayer.id)}
+          disabled={!nextPrayer}
+          aria-label={t('prayer.next')}
+          title={t('prayer.next')}
+        >
+          <span className="prayer-edge-glyph" aria-hidden="true">›</span>
+        </button>
+      </div>
 
       <PrayerControls loopOn={loopOn} toggleLoop={toggleLoop} starting={starting} playing={playing} paused={paused} togglePlay={togglePlay} stopJob={stopJob} tuning={tuning} setTuning={setTuning} volume={volume} muted={muted} setLiveVolume={setLiveVolume} />
 
