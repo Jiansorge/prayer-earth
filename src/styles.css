@@ -1154,16 +1154,20 @@ html[dir='rtl'] .chooser-arrow.right {
   justify-content: center;
 }
 
-/* Previous/next live in the margins - and do not exist below 1200px, where
-   the card fills the row and there is no margin to give. 1200px is where the
-   gap beside a 1000px card reaches ~78px each side: well past the 24px WCAG
-   2.2 floor and large enough to hit without aiming. No phone matches it, which
-   is the point - this is a wide-screen affordance. */
+/* Previous/next live in the margins - and do not exist below 1180px, where
+   the card fills the row and there is no margin to give. 1180px is the narrowest
+   window in which a 1000px card still leaves ~68px each side: well past the
+   24px WCAG 2.2 floor, big enough to hit without aiming, and wide enough for
+   the 72px disc to sit almost flush against the card. The gate used to be
+   1200px, which cost the whole 1180-1199 band - including tablet landscape,
+   where a reader got no arrows at all for the sake of 6px of clearance the
+   disc does not need. No phone matches it, which is the point - this is a
+   wide-screen affordance. */
 .prayer-edge {
   display: none;
 }
 
-@media (min-width: 1200px) {
+@media (min-width: 1180px) {
   /* Cap the card at a readable measure. Its text used to run to the far edge
      of a 1556px window and fill only the left half of it; the rest was empty
      card that read as a mistake rather than as space. */

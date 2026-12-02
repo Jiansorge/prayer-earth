@@ -1933,6 +1933,54 @@ const stripComments = (text) =>
     loadingSpin || 'the play button\'s dark-green ring ships unretinted into a dark sheet'
   )
 
+  // Previous/next live in the margins beside a card capped at 1000px, and only
+  // exist where a margin actually exists. The gate has to clear two independent
+  // bars at once, and it has already failed the second one in production:
+  //
+  //  - narrow enough that the windows people really read on get them. Tablet
+  //    landscape lands at 1180-1194px, so a 1200px gate cost that whole band
+  //    every arrow, which is exactly the "i dont see arrows on side" report.
+  //  - wide enough that what is left is a target and not a sliver. The card is
+  //    1000px, the page keeps 22px a side, and WCAG 2.2 wants 24px of gap:
+  //    1000 + 44 + 48 = 1092px minimum.
+  //
+  // Both are derived here rather than asserted as bare numbers, so raising the
+  // cap or the padding fails the test instead of silently shrinking the target.
+  const edgeStyleAt = pickStyles.search(/\.prayer-edge \{\s*position: absolute/)
+  const gateM = edgeStyleAt >= 0
+    ? pickStyles.slice(0, edgeStyleAt).match(/@media \(min-width: (\d+)px\)/)
+    : null
+  const gate = gateM ? Number(gateM[1]) : NaN
+  check(
+    'the margin arrows exist on a tablet landscape window',
+    Number.isFinite(gate) && gate <= 1180,
+    Number.isFinite(gate) ? `gate is ${gate}px - tablet landscape tops out near 1180-1194px` : 'gate not found'
+  )
+  check(
+    'the margin left by that gate is still a real target',
+    Number.isFinite(gate) && (gate - 44 - 1000) / 2 >= 24,
+    Number.isFinite(gate)
+      ? `a ${gate}px gate leaves ${Math.round((gate - 44 - 1000) / 2)}px each side of a 1000px card, WCAG wants 24`
+      : 'gate not found'
+  )
+  // Hidden at the ends of the list rather than greyed out - and display:none
+  // rather than opacity:0, so it also leaves the tab order and the accessibility
+  // tree instead of lingering in both as a control that does nothing.
+  const offRule = ((pickStyles.match(/\.prayer-edge\.off\s*\{[^}]*\}/) || [''])[0]).replace(/\s+/g, ' ')
+  check(
+    'an arrow with no neighbour leaves the tab order entirely',
+    /display:\s*none/.test(offRule) && !/opacity:\s*0/.test(offRule),
+    offRule || '.prayer-edge.off rule not found'
+  )
+  // The glyph sits on an opaque disc because it is text over a live globe, and
+  // axe reads colour contrast off whatever is directly behind it.
+  const glyphRule = ((pickStyles.match(/\.prayer-edge-glyph\s*\{[^}]*\}/) || [''])[0]).replace(/\s+/g, ' ')
+  check(
+    'the margin arrow is legible against whatever the globe is doing',
+    /background:\s*var\(--bg-1\)/.test(glyphRule) && /width:\s*72px/.test(glyphRule),
+    glyphRule || '.prayer-edge-glyph rule not found'
+  )
+
   // A lazily-imported tradition can fail to arrive - a deploy race on a fresh
   // shell, a connection still warming up. loadSpirit never rejects: it logs and
   // hands back a PARTIAL spirit with no .prayers, which every caller reads as
