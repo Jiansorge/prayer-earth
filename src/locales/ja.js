@@ -9,6 +9,8 @@ export default {
   'sync.noticeError': '接続に少し問題があり、再接続しています。',
   'picker.search': '祈りを検索',
   'picker.loading': 'お祈りを読み込み中…',
+  'picker.loadFailed': 'この伝統を読み込めませんでした。',
+  'picker.retry': '再試行',
   'picker.none': '一致する祈りがありません。もっと短く検索してください。',
   'nav.home': 'ホーム', 'nav.pray': '祈る', 'nav.earth': '地球',
   'home.title': '世界とともに祈りましょう。',

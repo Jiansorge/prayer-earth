@@ -9,6 +9,8 @@ export default {
   'sync.noticeError': 'A conexão falhou um pouco, estamos reconectando.',
   'picker.search': 'Buscar orações',
   'picker.loading': 'Carregando orações…',
+  'picker.loadFailed': 'Não foi possível carregar esta tradição.',
+  'picker.retry': 'Tentar novamente',
   'picker.none': 'Nenhuma oração corresponde, tente uma busca mais curta.',
   'nav.home': 'Início', 'nav.pray': 'Rezar', 'nav.earth': 'Terra',
   'home.title': 'Reze com o mundo inteiro.',

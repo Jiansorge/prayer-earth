@@ -9,6 +9,8 @@ export default {
   'sync.noticeError': 'حصل عطل بسيط في الاتصال، نعيد الاتصال.',
   'picker.search': 'ابحث عن الصلوات',
   'picker.loading': 'جارٍ تحميل الصلوات…',
+  'picker.loadFailed': 'تعذّر تحميل هذا التقليد.',
+  'picker.retry': 'إعادة المحاولة',
   'picker.none': 'لا توجد صلوات مطابقة، جرب بحثًا أقصر.',
   'nav.home': 'الرئيسية', 'nav.pray': 'صلِّ', 'nav.earth': 'الأرض',
   'home.title': 'صلِّ مع العالم كلّه.',

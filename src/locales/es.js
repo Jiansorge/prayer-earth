@@ -9,6 +9,8 @@ export default {
   'sync.noticeError': 'La conexión tuvo un contratiempo, estamos reconectando.',
   'picker.search': 'Buscar oraciones',
   'picker.loading': 'Cargando oraciones…',
+  'picker.loadFailed': 'Esta tradición no se pudo cargar.',
+  'picker.retry': 'Reintentar',
   'picker.none': 'Ninguna oración coincide, prueba una búsqueda más corta.',
   'nav.home': 'Inicio',
   'nav.pray': 'Rezar',

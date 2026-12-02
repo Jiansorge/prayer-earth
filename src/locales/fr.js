@@ -9,6 +9,8 @@ export default {
   'sync.noticeError': 'La connexion a eu un hoquet, nous reconnectons.',
   'picker.search': 'Rechercher des prières',
   'picker.loading': 'Chargement des prières…',
+  'picker.loadFailed': 'Impossible de charger cette tradition.',
+  'picker.retry': 'Réessayer',
   'picker.none': 'Aucune prière ne correspond, essayez une recherche plus courte.',
   'nav.home': 'Accueil',
   'nav.pray': 'Prier',

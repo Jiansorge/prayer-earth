@@ -9,6 +9,8 @@ export default {
   'sync.noticeError': 'Соединение дало сбой, переподключаемся.',
   'picker.search': 'Искать молитвы',
   'picker.loading': 'Загрузка молитв…',
+  'picker.loadFailed': 'Не удалось загрузить эту традицию.',
+  'picker.retry': 'Повторить',
   'picker.none': 'Молитвы не найдены, попробуйте более короткий запрос.',
   'nav.home': 'Главная', 'nav.pray': 'Молиться', 'nav.earth': 'Земля',
   'home.title': 'Молитесь со всем миром.',

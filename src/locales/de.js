@@ -9,6 +9,8 @@ export default {
   'sync.noticeError': 'Die Verbindung hat kurz gehakt, wir verbinden neu.',
   'picker.search': 'Gebete suchen',
   'picker.loading': 'Gebete werden geladen…',
+  'picker.loadFailed': 'Diese Tradition konnte nicht geladen werden.',
+  'picker.retry': 'Erneut versuchen',
   'picker.none': 'Keine Gebete gefunden, versuche eine kürzere Suche.',
   'nav.home': 'Start',
   'nav.pray': 'Beten',

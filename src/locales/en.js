@@ -235,6 +235,8 @@ export default {
   'picker.search': 'Search prayers',
   'picker.none': 'No prayers match, try a shorter search.',
   'picker.loading': 'Loading prayers…',
+  'picker.loadFailed': 'This tradition couldn\'t load.',
+  'picker.retry': 'Try again',
   'trad.christianity.name': 'Christianity',
   'trad.christianity.tagline': 'Grace, love, and the still small voice.',
   'trad.islam.name': 'Islam',

@@ -9,6 +9,8 @@ export default {
   'sync.noticeError': 'कनेक्शन में थोड़ी रुकावट आई, हम फिर से जुड़ रहे हैं।',
   'picker.search': 'प्रार्थनाएँ खोजें',
   'picker.loading': 'प्रार्थनाएँ लोड हो रही हैं…',
+  'picker.loadFailed': 'यह परंपरा लोड नहीं हो सकी।',
+  'picker.retry': 'पुनः प्रयास करें',
   'picker.none': 'कोई प्रार्थना नहीं मिली, छोटा खोजें।',
   'nav.home': 'होम',
   'nav.pray': 'प्रार्थना',

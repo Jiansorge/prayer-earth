@@ -81,6 +81,26 @@ export function isLoaded(id) {
   return _loaded.has(id)
 }
 
+// loadSpirit() never rejects: on a failed chunk fetch it logs, forgets the
+// attempt, and hands back the PARTIAL spirit with no .prayers. Every caller
+// turns that into "still loading", so a single transient failure - a deploy
+// race on a fresh shell, a connection still warming up on first load - is an
+// infinite "Loading prayers…" row with no error and no way out. That is the
+// reported "took forever to load ... didn't show all prayers".
+//
+// So a caller that is about to show a spinner retries here. loadSpirit really
+// does retry (the failure deletes the id from the loaded set), the backoff is
+// short because a person is watching, and the attempts are bounded so a chunk
+// that is genuinely gone still settles instead of spinning forever.
+export async function loadSpiritRetry(id, attempts = 3) {
+  for (let i = 0; i < attempts; i++) {
+    const spirit = await loadSpirit(id)
+    if (spirit && spirit.prayers) return spirit
+    if (i < attempts - 1) await new Promise((r) => setTimeout(r, 350 * (i + 1)))
+  }
+  return SPIRITUALITY_BY_ID[id]
+}
+
 // Lazy prayerId -> prayer object lookup for WorldFeed.
 export function getPrayerById(prayerId) {
   for (const s of SPIRITUALITIES) {

@@ -235,6 +235,8 @@ export default {
   'picker.close': 'ཁེ་རུམ།',
   'picker.search': 'གསོལ་བ་བཙལ།',
   'picker.loading': 'སྨོད་དེབ་སྡུབ་བཟོད།',
+  'picker.loadFailed': 'ལུགས་སྲོལ་དེ་སྒྲུབ་མ་ཐུབ།',
+  'picker.retry': 'ཡང་བསྐྱར་ཚོད་ལྟ།',
   'picker.none': 'གསོལ་བ་མ་རྙེད། ཐུང་ངུའི་བཙལ་སྟངས་ཤིག་བེད་སྤྱོད་བྱེད་རོགས།',
   'trad.christianity.name': 'ཡེ་ཤུ་ཆོས་ལུགས།',
   'trad.christianity.tagline': 'བྱིན་ཆེར་དང་། བརྩེ་བ་། རྗེད་ཆུང་གི་སྒྲ།',

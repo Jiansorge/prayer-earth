@@ -4220,6 +4220,38 @@ textarea:focus-visible {
   border-top-color: rgba(232, 196, 122, 0.9);
 }
 
+/* Terminal, not still coming: every retry came back without the chunk, so the
+   spinner is replaced by the reason and the one action that helps. Stacked
+   because the row layout above was sized for a ring beside a short label. */
+.picker-load-error {
+  flex-direction: column;
+  text-align: center;
+  gap: 14px;
+}
+.picker-load-failed {
+  color: var(--ink-dim);
+  line-height: 1.5;
+}
+.picker-retry {
+  font: inherit;
+  font-size: 13px;
+  padding: 9px 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 196, 122, 0.55);
+  background: rgba(232, 196, 122, 0.14);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.picker-retry:hover {
+  background: rgba(232, 196, 122, 0.26);
+  border-color: rgba(232, 196, 122, 0.85);
+}
+.picker-retry:focus-visible {
+  outline: 2px solid rgba(232, 196, 122, 0.95);
+  outline-offset: 2px;
+}
+
 .picker-row {
   display: flex;
   align-items: center;

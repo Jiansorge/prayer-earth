@@ -237,6 +237,8 @@ export default {
   'picker.close': 'Đóng',
   'picker.search': 'Tìm lời cầu nguyện',
   'picker.loading': 'Đang tải lời cầu nguyện…',
+  'picker.loadFailed': 'Không thể tải truyền thống này.',
+  'picker.retry': 'Thử lại',
   'picker.none': 'Không tìm thấy lời cầu nguyện nào, thử tìm ngắn hơn.',
   'trad.christianity.name': 'Cơ Đốc giáo',
   'trad.christianity.tagline': 'Ân sủng, tình yêu, và tiếng nói nhỏ bé lặng lẽ.',

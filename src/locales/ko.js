@@ -9,6 +9,8 @@ export default {
   'sync.noticeError': '연결에 문제가 생겨 다시 연결 중입니다.',
   'picker.search': '기도 검색',
   'picker.loading': '기도문 불러오는 중…',
+  'picker.loadFailed': '이 전통을 불러오지 못했습니다.',
+  'picker.retry': '다시 시도',
   'picker.none': '일치하는 기도가 없습니다, 더 짧게 검색해 보세요.',
   'nav.home': '홈', 'nav.pray': '기도', 'nav.earth': '지구',
   'home.title': '온 세상과 함께 기도하세요.',

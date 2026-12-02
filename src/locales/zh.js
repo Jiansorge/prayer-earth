@@ -9,6 +9,8 @@ export default {
   'sync.noticeError': '连接出现了一点问题，我们正在重新连接。',
   'picker.search': '搜索祈祷',
   'picker.loading': '正在加载祷告…',
+  'picker.loadFailed': '无法加载此传统。',
+  'picker.retry': '重试',
   'picker.none': '没有匹配的祈祷，试试更短的搜索。',
   'nav.home': '首页', 'nav.pray': '祈祷', 'nav.earth': '地球',
   'home.title': '与整个世界一起祈祷。',

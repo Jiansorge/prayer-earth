@@ -1933,6 +1933,45 @@ const stripComments = (text) =>
     loadingSpin || 'the play button\'s dark-green ring ships unretinted into a dark sheet'
   )
 
+  // A lazily-imported tradition can fail to arrive - a deploy race on a fresh
+  // shell, a connection still warming up. loadSpirit never rejects: it logs and
+  // hands back a PARTIAL spirit with no .prayers, which every caller reads as
+  // "still loading". So one transient failure was an infinite "Loading
+  // prayers…" row: no error, no retry, no way out - the reported "took forever
+  // to load ... didn't show all prayers". Both surfaces must now settle.
+  const prayersSrc = readFileSync(path.join(ROOT, 'src/data/prayers.js'), 'utf8')
+  const pickSrc = readFileSync(path.join(ROOT, 'src/components/PrayerPicker.jsx'), 'utf8')
+  const pageSrc = readFileSync(path.join(ROOT, 'src/pages/PrayerPage.jsx'), 'utf8')
+  check(
+    'the spirit loader retries instead of handing back a part-loaded spirit once',
+    /export async function loadSpiritRetry\(id, attempts = 3\)/.test(prayersSrc) &&
+      /if \(i < attempts - 1\) await new Promise/.test(prayersSrc) &&
+      /if \(spirit && spirit\.prayers\) return spirit/.test(prayersSrc),
+    'a bounded retry is the only thing standing between a blip and a dead spinner'
+  )
+  check(
+    'the picker settles on a reported failure rather than spinning forever',
+    /loadFailed/.test(pickSrc) && /picker-load-error/.test(pickSrc) &&
+      /t\('picker\.loadFailed'\)/.test(pickSrc) && /t\('picker\.retry'\)/.test(pickSrc) &&
+      !/loadSpirit\(spiritId\)\.then/.test(pickSrc),
+    'an endless spinner reports nothing and offers nothing'
+  )
+  check(
+    'a deep link that cannot load its tradition reports instead of spinning',
+    /loadFailed/.test(pageSrc) && /t\('picker\.loadFailed'\)/.test(pageSrc) &&
+      !/loadSpirit\(spiritId\)\.then/.test(pageSrc),
+    'the guard only redirects once the spirit IS loaded, so a failed fetch has no other way out'
+  )
+  check(
+    'every tradition that offers a retry has the words for it in all locales',
+    ['en', 'es', 'fr', 'de', 'hi', 'pt', 'it', 'ru', 'zh', 'ar', 'ja', 'ko', 'vi', 'tl', 'bo']
+      .every((l) => {
+        const s = readFileSync(path.join(ROOT, 'src/locales', `${l}.js`), 'utf8')
+        return /'picker\.loadFailed':/.test(s) && /'picker\.retry':/.test(s)
+      }),
+    'the audit enforces key parity, but only for keys that exist'
+  )
+
   const pickAppSrc = stripComments(readFileSync(path.join(ROOT, 'src/shared/useWarmApp.js'), 'utf8'))
   check(
     'the tradition picker is warmed with the rest of the first tap',

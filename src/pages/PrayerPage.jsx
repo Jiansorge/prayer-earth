@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store.js'
-import { SPIRITUALITY_BY_ID, loadSpirit, isLoaded } from '../data/prayers.js'
+import { SPIRITUALITY_BY_ID, loadSpiritRetry, isLoaded } from '../data/prayers.js'
 import { speech } from '../audio/speech.js'
 import { ambient } from '../audio/ambience.js'
 import { syncClient } from '../sync/client.js'
@@ -98,8 +98,29 @@ const countedRef = useRef(false)
   const previousPrayer = prayerIndex > 0 ? prayerList[prayerIndex - 1] : null
   const nextPrayer = prayerIndex >= 0 && prayerIndex < prayerList.length - 1 ? prayerList[prayerIndex + 1] : null
   const [, reload] = useState(0)
+  // A chunk that never arrives leaves `prayer` undefined forever, and the guard
+  // above only redirects once the spirit IS loaded - so without this the deep
+  // link shows "Loading prayers…" with no error and no way out. Same terminal
+  // state the picker had, handled the same way.
+  const [loadFailed, setLoadFailed] = useState(false)
+  const fetchSpirit = (id, manual = false) => {
+    setLoadFailed(false)
+    // Same escalation as the picker: one in-page shot on a manual click, then a
+    // reload, because a failed module stays failed for the life of the page.
+    loadSpiritRetry(id, manual ? 1 : 3)
+      .then((s) => {
+        if (s && s.prayers) reload((x) => x + 1)
+        else if (manual) window.location.reload()
+        else setLoadFailed(true)
+      })
+      .catch(() => {
+        if (manual) window.location.reload()
+        else setLoadFailed(true)
+      })
+  }
   useEffect(() => {
-    if (spiritId && !spirit?.prayers) loadSpirit(spiritId).then(() => reload((x) => x + 1))
+    if (!spiritId || spirit?.prayers) return
+    fetchSpirit(spiritId)
   }, [spiritId])
   const rtl = RTL_LANGS.has(prayer?.lang)
   const phrases = prayer ? prayer.phrases : []
@@ -490,7 +511,16 @@ setChantMode(false)
     <div className="view" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
       <div className="earth-loading-inner">
         <img className="earth-loading-icon" src="/icons/icon-prayer-128.webp" srcSet="/icons/icon-prayer-128.webp 128w, /icons/icon-prayer-256.webp 256w" sizes="104px" alt="" />
-        <p className="subtitle" style={{ marginTop: 16 }}>{t('picker.loading')}</p>
+        {loadFailed && !spirit?.prayers ? (
+          <div className="picker-loading picker-load-error" role="alert" style={{ marginTop: 16, flex: 'none' }}>
+            <span className="picker-load-failed">{t('picker.loadFailed')}</span>
+            <button className="picker-retry" onClick={() => fetchSpirit(spiritId, true)}>
+              {t('picker.retry')}
+            </button>
+          </div>
+        ) : (
+          <p className="subtitle" style={{ marginTop: 16 }}>{t('picker.loading')}</p>
+        )}
       </div>
     </div>
   )

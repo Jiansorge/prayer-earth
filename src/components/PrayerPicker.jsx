@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store.js'
-import { SPIRITUALITY_BY_ID, loadSpirit } from '../data/prayers.js'
+import { SPIRITUALITY_BY_ID, loadSpiritRetry } from '../data/prayers.js'
 import { useT, prayerTitle } from '../i18n.js'
 import { stopPlayback, playChosenPrayer } from '../playback.js'
 import useFocusTrap from '../shared/useFocusTrap.js'
@@ -139,13 +139,40 @@ export default function PrayerPicker() {
   const t = useT()
   const [query, setQuery] = useState('')
   const [, reload] = useState(0)
+  // Set only when every retry has come back without prayers. Without it the
+  // loading row below is indistinguishable from a chunk that is still coming,
+  // so a dead one shows "Loading prayers…" forever.
+  const [loadFailed, setLoadFailed] = useState(false)
+
+  const fetchSpirit = (id, manual = false) => {
+    setLoadFailed(false)
+    // A manual click gets one shot in this page, then escalates. A failed
+    // module load is remembered by the browser's module map, so re-importing
+    // the same URL cannot help once it has failed - only a reload gives a fresh
+    // map (and a fresh shell, if the first one was stale after a deploy).
+    // Auto-recovery on open still gets the full bounded run, because there it
+    // is free and sometimes the blip clears before the first attempt lands.
+    loadSpiritRetry(id, manual ? 1 : 3)
+      .then((s) => {
+        if (s && s.prayers) {
+          reload((x) => x + 1)
+          return
+        }
+        if (manual) window.location.reload()
+        else setLoadFailed(true)
+      })
+      .catch(() => {
+        if (manual) window.location.reload()
+        else setLoadFailed(true)
+      })
+  }
 
   useEffect(() => {
     if (!spiritId) return
     // Start each tradition with an empty search.
     setQuery('')
     // Load prayer texts for this spirit if not already loaded.
-    if (!SPIRITUALITY_BY_ID[spiritId]?.prayers) loadSpirit(spiritId).then(() => reload((x) => x + 1))
+    if (!SPIRITUALITY_BY_ID[spiritId]?.prayers) fetchSpirit(spiritId)
     const onKey = (e) => {
       if (e.key === 'Escape') close()
     }
@@ -243,9 +270,21 @@ export default function PrayerPicker() {
           </button>
         </div>
         {loading ? (
-          <div className="picker-loading">
-            <span className="play-spinner" aria-hidden="true" />{t('picker.loading')}
-          </div>
+          loadFailed ? (
+            // Terminal: every retry came back empty, so this is not still
+            // coming. Saying so and offering the one action that helps beats
+            // an endless spinner that looks like a working app.
+            <div className="picker-loading picker-load-error" role="alert">
+              <span className="picker-load-failed">{t('picker.loadFailed')}</span>
+              <button className="picker-retry" onClick={() => fetchSpirit(spiritId, true)}>
+                {t('picker.retry')}
+              </button>
+            </div>
+          ) : (
+            <div className="picker-loading">
+              <span className="play-spinner" aria-hidden="true" />{t('picker.loading')}
+            </div>
+          )
         ) : (
           <>
         {prayers.length > 8 && (
