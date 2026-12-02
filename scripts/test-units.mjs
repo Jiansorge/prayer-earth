@@ -1297,6 +1297,27 @@ const stripComments = (text) =>
       /if \(\+\+tries > 6\) return finish\(\)/.test(arm),
     'a fixed deadline trusts a rate the browser may not honour - it must check progress and re-arm')
 
+  // The safety net prices a line that is READY to speak. A first load has
+  // nothing cached, so the recording can still be on the wire when that
+  // deadline lands - and advancing then is silent. That is the reported
+  // glitch: the highlight moves on, the line plays late and cut short, and
+  // the one after it is skipped. So the net waits for the recording, bounded
+  // so a file that never arrives still cannot hang a prayer.
+  const netAt = speech.indexOf('const armNet = () => {')
+  const net = netAt >= 0 ? speech.slice(netAt, speech.indexOf('job.phraseStarted = true')) : ''
+  const graceAt = speech.indexOf('const FETCH_GRACE_MS = 15000')
+  const grace = graceAt >= 0 ? speech.slice(graceAt, speech.indexOf('const armNet', graceAt)) : ''
+  check('the safety net waits for the recording instead of advancing into silence',
+    net.length > 0 && /if \(!job\.phraseStarted && Date\.now\(\) < job\.graceDeadline\)/.test(net) &&
+      /note\('waiting for recording'\)/.test(net) && /armNet\(\)/.test(net) &&
+      /note\('safety-net advance'\)/.test(net),
+    'a slow fetch must not advance a phrase that was never heard')
+  check('the waiting window is bounded per phrase, not per attempt',
+    grace.length > 0 && /job\.gracePhrase = i/.test(grace) &&
+      /job\.graceDeadline = Date\.now\(\) \+ FETCH_GRACE_MS/.test(grace) &&
+      /FETCH_GRACE_MS = 15000/.test(grace),
+    'a restarting watchdog would push the deadline out forever and hang the prayer')
+
   // (c) /audio/* is cache-first on purpose - that is what lets the player work
   // offline - but the manifest is the index of what exists. Served stale it is
   // wrong about reality, and every prayer it denies gets the silent path on a

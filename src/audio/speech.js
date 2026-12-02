@@ -662,6 +662,11 @@ class SpeechEngine {
       job.index = i
       job.phraseStart = Date.now()
       job.phraseHold = this.estimateMs(phrase)
+      // Whether the recording for THIS line has actually been handed to an
+      // output yet. The safety net below reads it, so it has to be reset on
+      // every attempt: "still on the wire" and "has stalled" are only
+      // distinguishable against the attempt that is current.
+      job.phraseStarted = false
       const rate = Math.max(0.6, Math.min(2, Number(job.rate) || 1))
       job.rate = rate
       const token = ++job.token
@@ -681,14 +686,53 @@ class SpeechEngine {
       }
       // Safety net set BEFORE playback so a stalled file or a muted environment
       // can never hang a prayer — the phrase always advances.
-      job.advTimer = setTimeout(() => {
-        // Distinguish the two ways a line can end: a real onended, or this
-        // timer firing into silence. "It advanced but nothing was ever heard"
-        // is the whole non-playing-prayer report, and only this line tells the
-        // two apart.
-        note('safety-net advance')
-        finish()
-      }, job.phraseHold * 2 + 1200)
+      //
+      // But the estimate prices a line that is READY to speak, and a first load
+      // has nothing cached: the recording can still be on the wire when this
+      // deadline lands, and advancing then is silent. That is the reported
+      // glitch — the highlight jumps to the next line while the first is still
+      // arriving, that line plays late and cut short, and the one after it is
+      // skipped entirely — so while the phrase has not been handed an output it
+      // waits instead of advancing. Bounded, so a file that never arrives still
+      // cannot hang a prayer, and one that is merely slow gets heard whole
+      // instead of stepped over.
+      //
+      // The bound is per PHRASE, not per attempt: the stall watchdog restarts a
+      // stuck phrase every few seconds, and a fresh clock (or an attempt count)
+      // on each re-entry would push the deadline out forever — a request that
+      // never returns would then sit on one line for good, which is the exact
+      // hang this net exists to prevent. Keying it on the index means it is
+      // refilled when the line really does change, and only then.
+      const FETCH_GRACE_MS = 15000
+      if (job.gracePhrase !== i) {
+        job.gracePhrase = i
+        job.graceDeadline = Date.now() + FETCH_GRACE_MS
+        job.recordingWaitNoted = false
+      }
+      const armNet = () => {
+        clearTimeout(job.advTimer)
+        job.advTimer = setTimeout(() => {
+          if (this.job !== job || !job.active) return
+          if (!job.phraseStarted && Date.now() < job.graceDeadline) {
+            // Note once per phrase: this fires on a loop while waiting, and the
+            // diagnostics ring is small enough that every pass would push the
+            // four events that actually explain a silent prayer back out of it.
+            if (!job.recordingWaitNoted) {
+              job.recordingWaitNoted = true
+              note('waiting for recording')
+            }
+            armNet()
+            return
+          }
+          // Distinguish the two ways a line can end: a real onended, or this
+          // timer firing into silence. "It advanced but nothing was ever heard"
+          // is the whole non-playing-prayer report, and only this line tells the
+          // two apart.
+          note('safety-net advance')
+          finish()
+        }, job.phraseHold * 2 + 1200)
+      }
+      armNet()
       const ctx = ambient.ctx
       // Which route plays this line.
       //
@@ -804,6 +848,9 @@ class SpeechEngine {
         } catch {
           src.onended = finish
         }
+        // A decoded buffer only exists once the recording has been fetched in
+        // full, so the safety net's waiting window is over for this line.
+        job.phraseStarted = true
       } else {
         // One shared hidden <audio> element attached to the document. Attached
         // media owns the platform's audio track (an orphan element cannot), so
@@ -853,6 +900,10 @@ class SpeechEngine {
         // prayer.
         el.onloadedmetadata = () => {
           if (!isCurrent() || !isFinite(el.duration) || el.duration <= 0) return
+          // Metadata cannot land until the response has, so the recording is in
+          // hand: this is where the safety net stops waiting and starts pricing
+          // the line against what the element reports below.
+          job.phraseStarted = true
           // Re-assert the rate now that the resource is loaded (see above) and
           // price the deadline off what the element is actually reporting.
           try {
