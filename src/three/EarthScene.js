@@ -49,6 +49,22 @@ const FRAG = /* glsl */ `
     );
   }
 
+  // Subtle procedural grain: static (no uTime), so it reads as paper texture
+  // rather than motion. Replaces the removed surface twinkle per user feedback.
+  float grainHash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+  float grainFbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+      v += a * grainHash(p);
+      p *= 2.0;
+      a *= 0.5;
+    }
+    return v;
+  }
+
   void main() {
     vec3 n = normalize(vNormal);
     vec3 sp = normalize(vPos);
@@ -121,12 +137,16 @@ const FRAG = /* glsl */ `
     vec3 dawn = vec3(1.0, 0.55, 0.3) * term * 0.08;
     col += dawn;
 
-    // a gentle surface twinkle: soft shimmer waves drift over land and ocean
-    // so the living Earth always feels faintly alive
-    float tw = 0.5 + 0.5 * sin(uv.x * 80.0 + uTime * 1.2);
-    tw *= 0.5 + 0.5 * sin(uv.y * 55.0 - uTime * 0.8);
-    col += landMask * vec3(0.05, 0.1, 0.1) * tw * 0.14;
-    col += (1.0 - landMask) * vec3(0.05, 0.09, 0.16) * tw * 0.06;
+    // surface twinkle removed per user feedback: "background earth still looks
+    // low res and a bit too bright... for non safari prayer view backgrounds,
+    // it looks great. maybe we can get rid of twinkle effects the slowly fading
+    // in and out from behind the prayer stage"
+    // The shimmer added visual noise behind the prayer card. A clean surface
+    // with the static grain (grainFbm, defined at shader scope) reads better
+    // for legibility: texture without motion.
+    float tex = grainFbm(uv * 120.0 + vec2(17.3, 43.9)) * 0.5;
+    col += landMask * vec3(0.02, 0.03, 0.03) * (tex - 0.5) * 0.08;
+    col += (1.0 - landMask) * vec3(0.015, 0.025, 0.04) * (tex - 0.5) * 0.04;
 
     // soft limb fade so the globe's edge always reads as a clean curve
     float limb = smoothstep(-0.08, 0.6, dot(n, vec3(0.0, 0.0, 1.0)));
@@ -516,7 +536,15 @@ export class EarthScene {
 
     this.renderer = new THREE.WebGLRenderer({ antialias: !this.lowPower, alpha: true })
     // base render resolution: modest cap on the earth view, low on the backdrop
-    this.basePR = this.backdrop ? 1.25 : Math.min(window.devicePixelRatio, 2)
+    // Backdrop sharpness: 1.25 left a retina display with a globe rasterised at
+    // ~62% density - the "background earth looks low res" report. The theme
+    // canvas backdrops the reader called great already cap at 1.5, so the globe
+    // matches them: 1.5 on hi-dpi, the old 1.25 floor on 1x where it was already
+    // supersampled, and lowPower still forces 1 below. Decorative and capped to
+    // ~24fps (frameMs), so the extra pixels cost less than a full-rate canvas.
+    this.basePR = this.backdrop
+      ? Math.max(1.25, Math.min(window.devicePixelRatio, 1.5))
+      : Math.min(window.devicePixelRatio, 2)
     if (this.lowPower) this.basePR = 1
     this.renderer.setPixelRatio(this.basePR)
     this.renderer.setSize(w, h)

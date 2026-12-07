@@ -5,7 +5,6 @@ import { speech } from '../audio/speech.js'
 import { ambient } from '../audio/ambience.js'
 import { syncClient } from '../sync/client.js'
 import { useT, prayerTitle } from '../i18n.js'
-import Sparkles from '../components/Sparkles.jsx'
 import { applyVolumes } from '../audio/volumes.js'
 import { shareLink, showManualCopy } from '../shared/share.js'
 import { CANONICAL_ORIGIN } from '../shared/canonical.js'
@@ -527,7 +526,6 @@ setChantMode(false)
 
   return (
     <div className="view prayer-page">
-      <Sparkles count={14} />
       <PrayerToasts joinedToast={joinedToast} prayerCount={prayerCount} reflection={reflection} prayerToday={prayerToday} />
       <PrayerBackRow spirit={spirit} prayer={prayer} closePrayer={closePrayer} playing={playing} paused={paused} people={people} favorite={favorite} toggleFavorite={toggleFavorite} share={share} copied={copied} />
 

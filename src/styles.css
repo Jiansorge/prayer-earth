@@ -1298,13 +1298,27 @@ html[dir='rtl'] .prayer-edge.right {
    stopped being highlighted the page simply went quiet with no visual
    closure — the reader had to infer the end from silence alone. This band
    fades the panel down a shade, which reads as the words resting rather
-   than the screen having frozen. */
+   than the screen having frozen. A subtle lotus icon gives gentle closure
+   without drawing attention to itself. */
 .prayer-end-band {
   height: 52px;
   margin-top: 20px;
   border-radius: 14px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(0, 0, 0, 0.32));
   pointer-events: none;
+  position: relative;
+}
+.prayer-end-band::after {
+  content: '❀';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 22px;
+  color: var(--ink-faint);
+  opacity: 0.25;
+  pointer-events: none;
+  font-family: var(--serif);
 }
 
 .prayer-line {
@@ -1930,9 +1944,31 @@ html[dir='rtl'] .prayer-edge.right {
   /* ocean body */
   background:
     radial-gradient(circle at 34% 28%, #1d5f6d 0%, #123f63 46%, #08203f 74%, #030b1c 100%);
+  /* The halo was reported "a bit too bright". Both shadows are pure glow with
+     no information in them, so trimming them dims the light the reader feels
+     without touching the land/ocean contrast that carries the coastlines. */
   box-shadow:
-    0 0 70px rgba(74, 170, 255, 0.22),
-    0 0 140px rgba(120, 90, 200, 0.14);
+    0 0 70px rgba(74, 170, 255, 0.15),
+    0 0 140px rgba(120, 90, 200, 0.09);
+}
+
+/* Subtle procedural texture (fine grain) for the static globe.
+   The user asked for "a subtle texture" on the background to replace the
+   removed twinkle. This is a tiny 4x4 noise pattern applied as a very
+   low-opacity overlay on the land layer - it adds paper-like grain without
+   competing with the coastline detail or prayer text contrast.
+   Can be toggled globally via --efg-texture-opacity (default 0.06). */
+.efg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: var(--efg-texture-opacity, 0.06);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='4' height='4' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 128px 128px;
+  mix-blend-mode: overlay;
 }
 
 /* Two copies of the map side by side, slid leftwards: the classic CSS globe.
@@ -1996,8 +2032,12 @@ html[dir='rtl'] .prayer-edge.right {
   background-size: 50% 100%;
   background-repeat: repeat-x;
   mix-blend-mode: screen;
-  filter: grayscale(1) sepia(0.5) saturate(1.6) hue-rotate(88deg) brightness(0.85);
-  opacity: 0.85;
+  /* The land layer is the brightest thing behind the prayer words (screen
+     blend adds light over the ocean), so it is where "a bit too bright" lives.
+     Trimmed, but only as far as the coastlines still read: those are the
+     contrast that keeps the globe legible as Earth rather than a dark disc. */
+  filter: grayscale(1) sepia(0.5) saturate(1.6) hue-rotate(88deg) brightness(0.8);
+  opacity: 0.78;
 }
 
 .efg-lights {

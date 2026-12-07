@@ -321,6 +321,14 @@ const navThrottle = (key, fn) => {
   fn()
 }
 
+// The mangled form the default avatar took for a while: the leaf's four UTF-8
+// bytes decoded as cp1252, which is what a store written by that build carries.
+// Built from code points so this file never holds the bad sequence itself (it
+// would be mojibake in source, and any whole-file mojibake scan would trip on
+// the comment that explains it). Compared in persist's merge to heal those
+// installs - see the profile block there.
+const MOJIBAKE_AVATAR = String.fromCharCode(0xf0, 0x178, 0x152, 0xbf)
+
 export const useStore = create(
   persist(
     (set, get) => ({
@@ -390,7 +398,7 @@ export const useStore = create(
       youLoc: null,
 
       // who you are on the Earth: a sacred name, a nature avatar, a light
-      profile: { name: '', avatar: 'ðŸŒ¿', color: '#7fc9a0' },
+      profile: { name: '', avatar: '🌿', color: '#7fc9a0' },
 
       localPrayerSeconds: 0,
       loopOn: true,
@@ -820,14 +828,27 @@ version: 3,
       merge: (persisted, current) => {
         const saved = persisted && typeof persisted === 'object' ? { ...persisted } : {}
         delete saved.offlineQueue
+        // profile is persisted, so an install that never picked an icon still
+        // carries the default it was born with - which for a while was mojibake:
+        // the UTF-8 bytes of the leaf decoded as Latin-1 and written back out,
+        // so the life-card showed a broken glyph forever. Fixing the source
+        // default does not reach those stores, so heal the known-bad value here,
+        // where persisted state meets current state: every load rewrites it back
+        // to the real leaf. (The literal bad sequence is deliberately not
+        // written here - it would itself be mojibake in this file.)
+        const savedProfile =
+          saved.profile && typeof saved.profile === 'object' && !Array.isArray(saved.profile)
+            ? { ...saved.profile }
+            : null
+        if (savedProfile && savedProfile.avatar === MOJIBAKE_AVATAR) {
+          savedProfile.avatar = current.profile.avatar
+        }
         return {
           ...current,
           ...saved,
           profile: {
             ...current.profile,
-            ...(saved.profile && typeof saved.profile === 'object' && !Array.isArray(saved.profile)
-              ? saved.profile
-              : {})
+            ...(savedProfile || {})
           },
           favorites: Array.isArray(saved.favorites) ? saved.favorites : current.favorites,
           prayerVoices: safeStringMap(saved.prayerVoices),

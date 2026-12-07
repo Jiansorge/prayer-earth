@@ -336,7 +336,17 @@ const stripComments = (text) =>
 
   const helper = readFileSync(path.join(ROOT, 'src/shared/openExternal.js'), 'utf8')
   check('openExternal uses the Capacitor Browser plugin', /Plugins\?\.Browser/.test(helper))
-  check('openExternal falls back rather than leaving a dead tap', /window\.location\.assign/.test(helper))
+  // Per spec, 'noopener' in the features string makes window.open return null
+  // EVEN ON SUCCESS, so the old helper read every success as a popup block and
+  // then navigated the current tab away as well. The open must be honest and
+  // the opener severed by hand instead. Scoped to the call line so the
+  // explanatory comments (which do name the flag) cannot mask a regression.
+  const openLine = (helper.match(/window\.open\([^\n]*\)/) || [''])[0]
+  check(
+    'openExternal opens a new tab without lying about the result',
+    /window\.open\(target, '_blank'\)/.test(openLine) && !/noopener/.test(openLine) && /w\.opener = null/.test(helper),
+    `open line: ${openLine || 'not found'} — features string must stay empty`
+  )
   // It must not statically import the plugin, or the web shim ships to the web
   // bundle for no reason.
   check('openExternal resolves the plugin at call time, not by import',
@@ -1979,6 +1989,168 @@ const stripComments = (text) =>
     'the margin arrow is legible against whatever the globe is doing',
     /background:\s*var\(--bg-1\)/.test(glyphRule) && /width:\s*72px/.test(glyphRule),
     glyphRule || '.prayer-edge-glyph rule not found'
+  )
+
+  // --- Reported fixes from the 2026-12-06 staging review -------------------
+  // Each of these was a real field bug; the checks are derived from the source
+  // so a revert fails loudly instead of shipping quietly.
+
+  // (1) The support link opened a new tab AND navigated the current one:
+  // 'noopener' in the features string makes window.open return null even on
+  // success, so every successful open was read as a popup block and the
+  // navigate-in-place fallback ran right after the new tab appeared. The
+  // assign may only live behind the "nothing opened" guard, and the opener
+  // is severed by hand instead of via the features string.
+  const openExt = readFileSync(path.join(ROOT, 'src/shared/openExternal.js'), 'utf8')
+  const guardAt = openExt.indexOf('if (!w)')
+  const assignAt = openExt.indexOf('window.location.assign')
+  const openerAt = openExt.indexOf('w.opener = null')
+  const assignCount = (openExt.match(/location\.assign/g) || []).length
+  check(
+    'a successful open never also navigates the current tab',
+    guardAt > -1 && assignAt > guardAt && assignAt - guardAt < 400 &&
+      openerAt > assignAt && assignCount === 1,
+    `guard at ${guardAt}, assign at ${assignAt}, opener severed at ${openerAt}, ${assignCount} assign(s)`
+  )
+  check(
+    'openExternal still resolves the Capacitor plugin for the app shell',
+    /isAppShell\(\) && plugin\?\.open/.test(openExt),
+    'the WebView needs the system browser; only the web path may fall back'
+  )
+
+  // (2) The life-card avatar rendered as mojibake: the store's DEFAULT was
+  // saved as 'ðŸŒ¿' (UTF-8 bytes of the leaf read as Latin-1), so a profile
+  // that never picked an avatar showed a broken glyph forever.
+  const storeSrc = readFileSync(path.join(ROOT, 'src/store.js'), 'utf8')
+  check(
+    'the default avatar is a real emoji, not mojibake',
+    /avatar:\s*'🌿'/.test(storeSrc) && !/ðŸ/.test(storeSrc),
+    "the default was stored as 'ðŸŒ¿' - UTF-8 bytes decoded as Latin-1"
+  )
+  check(
+    'the avatar is rendered as text, never parsed back from bytes',
+    /\{profile\.avatar\}/.test(readFileSync(path.join(ROOT, 'src/pages/HomePage.jsx'), 'utf8')),
+    'HomePage must read the profile value directly'
+  )
+
+  // (3) Twinkling sparkles behind the prayer stage: reported as distracting
+  // behind the words. The prayer view must not mount the Sparkles layer (the
+  // home view keeps its own).
+  const pageRaw = readFileSync(path.join(ROOT, 'src/pages/PrayerPage.jsx'), 'utf8')
+  check(
+    'the prayer stage has no twinkling layer behind it',
+    !/Sparkles/.test(pageRaw) && !/from '\.\.\/components\/Sparkles\.jsx'/.test(pageRaw),
+    'the reported "twinkle effects fading in and out behind the prayer stage"'
+  )
+
+  // (4) The end-of-prayer band was a plain gradient: asked for "a subtle icon
+  // or texture ... slightly more obvious, but still subtle".
+  const endBand = (pickStyles.match(/\.prayer-end-band::after\s*\{[^}]*\}/) || [''])[0].replace(/\s+/g, ' ')
+  check(
+    'the end-of-prayer band carries a subtle mark',
+    /content:\s*'❀'/.test(endBand) && /opacity:\s*0\.25/.test(endBand),
+    endBand || '.prayer-end-band::after rule not found'
+  )
+  check(
+    'the band mark stays decorative and out of the a11y tree',
+    /\.prayer-end-band\s*\{[^}]*pointer-events:\s*none/.test(pickStyles) &&
+      /<div className="prayer-end-band" aria-hidden="true" \/>/.test(
+        readFileSync(path.join(ROOT, 'src/components/PrayerStage.jsx'), 'utf8')
+      ),
+    'the mark must not be announced or clickable: the band itself must be aria-hidden'
+  )
+
+  // (5) The globe's animated surface twinkle was reported as noise behind the
+  // prayer card; a static grain replaces it. The shader must not animate the
+  // surface any more.
+  const globeShaderSrc = readFileSync(path.join(ROOT, 'src/three/EarthScene.js'), 'utf8')
+  check(
+    'the live globe no longer twinkles behind the prayer card',
+    !/col \+= landMask \* vec3\(0\.05, 0\.1, 0\.1\) \* tw/.test(globeShaderSrc) &&
+      !/float tw = 0\.5 \+ 0\.5 \* sin\(uv\.x \* 80\.0/.test(globeShaderSrc),
+    'the reported "twinkle effects slowly fading in and out"'
+  )
+  check(
+    'the live globe keeps a static grain instead of the removed twinkle',
+    /float tex = grainFbm\(uv \* 120\.0/.test(globeShaderSrc) &&
+      /float grainFbm\(vec2 p\)/.test(globeShaderSrc),
+    'the texture must be static (no uTime) and declared at shader scope, not inside main()'
+  )
+  // GLSL ES 1.0 rejects function definitions inside another function: the
+  // whole shader then fails to compile and the canvas never mounts (exactly
+  // how this check was born). The helpers must precede main() WITHIN FRAG.
+  const fragBody = globeShaderSrc.slice(
+    globeShaderSrc.indexOf('const FRAG'),
+    globeShaderSrc.indexOf('const SIL_FRAG')
+  )
+  const grainAt = fragBody.indexOf('float grainFbm(vec2 p)')
+  const fragMainAt = fragBody.indexOf('void main()')
+  check(
+    'the grain helpers are declared at shader scope, before main()',
+    grainAt > -1 && fragMainAt > -1 && grainAt < fragMainAt,
+    `within FRAG: grainFbm at ${grainAt}, main at ${fragMainAt}`
+  )
+  check(
+    'the static globe carries the same grain as a CSS texture',
+    /\.efg::after/.test(pickStyles) && /feTurbulence/.test(pickStyles),
+    'the no-WebGL path needs the texture too'
+  )
+  check(
+    'the grain opacity is a tunable variable, not a hard-coded number',
+    /var\(--efg-texture-opacity/.test(pickStyles),
+    'brightness must be adjustable without editing the rule'
+  )
+
+  // (6) "background earth still looks low res and a bit too bright. lets keep
+  // contrast ... for legibility." Two halves: the backdrop globe rasterised at
+  // 1.25x (a retina screen got ~62% density - the low-res read), and the halo
+  // plus the screen-blended land layer were the brightness behind the words.
+  // The land is trimmed but not flattened: the coastlines ARE the contrast.
+  const prLine = (globeShaderSrc.match(/this\.basePR = this\.backdrop[\s\S]{0,200}?Math\.min\(window\.devicePixelRatio, 2\)/) || [''])[0]
+  check(
+    'the backdrop globe renders at retina density, not 1.25x',
+    /Math\.max\(1\.25, Math\.min\(window\.devicePixelRatio, 1\.5\)\)/.test(prLine),
+    prLine.replace(/\s+/g, ' ').slice(0, 160) || 'backdrop basePR line not found'
+  )
+  check(
+    'the full earth view and the low-power floor are untouched',
+    /if \(this\.lowPower\) this\.basePR = 1/.test(globeShaderSrc) &&
+      /: Math\.min\(window\.devicePixelRatio, 2\)/.test(prLine),
+    'only the backdrop path may change resolution'
+  )
+  const efgRule = ((pickStyles.match(/\.efg \{[^}]*\}/) || [''])[0]).replace(/\s+/g, ' ')
+  const haloAlphas = [...efgRule.matchAll(/rgba\([^)]*,\s*([\d.]+)\)/g)].map((m) => Number(m[1]))
+  check(
+    'the globe halo is dimmed - it is pure glow with no information in it',
+    haloAlphas.length >= 2 && haloAlphas.every((a) => a <= 0.15),
+    `halo alphas: ${haloAlphas.join(', ') || 'not found'} (were 0.22 / 0.14)`
+  )
+  const landRule = ((pickStyles.match(/\.efg-land \{[^}]*\}/) || [''])[0]).replace(/\s+/g, ' ')
+  check(
+    'the land layer is trimmed but still reads as coastline',
+    /brightness\(0\.8\)/.test(landRule) && /opacity:\s*0\.78/.test(landRule) &&
+      /mix-blend-mode:\s*screen/.test(landRule),
+    landRule || '.efg-land rule not found'
+  )
+
+  // (7) The avatar default was fixed at the source, but profile is persisted:
+  // every existing install still carries the bad value, so persist's merge has
+  // to heal it. The bad sequence is built from code points so store.js never
+  // holds the mojibake itself (a whole-file scan would otherwise trip on the
+  // very comment that explains the fix).
+  const constAt = storeSrc.indexOf('const MOJIBAKE_AVATAR = String.fromCharCode(')
+  const healUseAt = storeSrc.indexOf('savedProfile.avatar === MOJIBAKE_AVATAR')
+  check(
+    'a store born with the broken avatar is healed on load',
+    constAt > -1 && healUseAt > constAt && /savedProfile\.avatar = current\.profile\.avatar/.test(storeSrc),
+    constAt === -1
+      ? 'MOJIBAKE_AVATAR constant not found'
+      : `constant declared at ${constAt}, compared in merge at ${healUseAt}`
+  )
+  check(
+    'the heal never writes the bad bytes back into the source',
+    !/ðŸ/.test(storeSrc) && !/\\ud83c/.test(storeSrc),
+    'store.js must stay free of the mangled sequence it is repairing'
   )
 
   // A lazily-imported tradition can fail to arrive - a deploy race on a fresh
