@@ -136,10 +136,22 @@ const probe = () => {
     if (!fa || !fd) continue
     let lh = parseFloat(cs.lineHeight)
     if (!Number.isFinite(lh)) lh = fa + fd
-    const baseline = lr.top + (lh - (fa + fd)) / 2 + fa
+    // Everything above is layout-space: line-height and the canvas metrics are
+    // the untransformed numbers. The rects are not - .avatar-btn.on carries
+    // scale(1.08), so range and button come back scaled while the metrics do
+    // not, and mixing them read that control ~1px high for no visual reason
+    // (it failed on Linux while every other swatch passed at the same value).
+    // The rect/offset ratio is the element's effective vertical scale and
+    // folds in any transform on an ancestor too, so the offset is reported in
+    // the element's own space - which is what "is the glyph centred in its
+    // button" actually means, since the box and the glyph scale together.
+    const sy = b.offsetHeight ? r.height / b.offsetHeight : 1
+    const baseline = (lh - (fa + fd)) / 2 + fa
     const inkTop = baseline - (m.actualBoundingBoxAscent || fa * 0.7)
     const inkBottom = baseline + (m.actualBoundingBoxDescent || 0)
-    rows.push({ sel: label(b), kind: 'ink', off: r10((inkTop + inkBottom) / 2 - (r.top + r.height / 2)) })
+    const lineTop = (lr.top - r.top) / sy
+    const btnH = r.height / sy
+    rows.push({ sel: label(b), kind: 'ink', off: r10(lineTop + (inkTop + inkBottom) / 2 - btnH / 2) })
   }
   return rows
 }

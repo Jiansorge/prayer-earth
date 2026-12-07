@@ -2934,9 +2934,13 @@ html[dir='rtl'] .prayer-edge.right {
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.04);
   font-size: 20px;
-  /* Emoji ink varies by glyph (+1 to +2.5px measured Oct 22): this lifts all
-     of them half the worst case, leaving every swatch within a pixel. */
-  padding-bottom: 3px;
+  /* Emoji ink sits low on Segoe (+1 to +2.5px measured Oct 22) and on the
+     centred Noto the Linux runners and Android use, so a lift buys Windows
+     its centre without costing Linux one. The window is tight: tolerance is
+     ±1.5px and the two fonts differ by up to 2.5px, so 2.5px of lift (1.25
+     of travel) sits in the middle of the only range that clears both -
+     2px to 3px - rather than at either edge. */
+  padding-bottom: 2.5px;
   cursor: pointer;
   transition: transform 0.2s var(--ease), border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
 }
