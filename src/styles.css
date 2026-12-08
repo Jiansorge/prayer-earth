@@ -5290,14 +5290,17 @@ select:focus-visible {
    because the rest of the .low-power bargain was still running through every
    moving frame: the sky and glow-field stayed screen-blended (each frame
    re-blends everything behind them), the fireflies kept animating shadowed
-   dots on the main thread, and the shooting stars kept repainting their
-   trails. These mirror .low-power exactly, for the gesture's duration only. */
+   dots on the main thread, and the sparkles kept twinkling through the whole
+   gesture. The blend cut and the pause below are the gesture's duration only;
+   what they do NOT do is cancel anything or restyle anything, for the reason
+   the fireflies rule states and the reader has now reported twice: see the
+   note on .is-scrolling .sp. */
 .is-scrolling .sky::before {
-  animation: none;
+  animation-play-state: paused;
   mix-blend-mode: normal;
 }
 .is-scrolling .glow-field {
-  animation: none;
+  animation-play-state: paused;
   mix-blend-mode: normal;
 }
 /* Pause, don't cancel. display:none/animation:none stop the ticking just as
@@ -5308,11 +5311,29 @@ select:focus-visible {
    the reported "rising lights move in pulses instead of continuously".
    animation-play-state: paused freezes them exactly where they are - a
    paused animation ticks nothing, so the main-thread saving the gate exists
-   for is unchanged - and the climb resumes mid-flight when the class drops. */
+   for is unchanged - and the climb resumes mid-flight when the class drops.
+
+   The same reasoning now covers .sky::before and .glow-field, which used to
+   be turned off with animation: none here: measured with document.getAnimations()
+   (2026-12-08), both were ABSENT for the whole gesture and came back as new
+   Animation objects at t=0 - dapple snapping its background-position and
+   aurora snapping its transform back to the start of a 22s cycle, on every
+   scroll. The sparkles were the opposite case: their 24 twinkle objects kept
+   their ids and a frozen currentTime across the gesture, so they never
+   restarted - what they did was swap glow, below. */
 .is-scrolling .fireflies {
   animation-play-state: paused;
 }
+/* The glow is deliberately NOT shrunk here, unlike .low-power. The smaller
+   shadow only pays for itself while the twinkle runs, because an animating
+   transform re-rasters the blur every frame - and this rule pauses that
+   animation, so during a gesture nothing repaints and the smaller shadow
+   buys nothing. It still cost the reader something: swapping the halo from
+   9px/24px down to 6px the moment a scroll starts, and back the moment it
+   stops, steps the whole star field's brightness twice per gesture. That is
+   the reported 2026-12-08 "slow fading in/out star effects keep flashing
+   like they are restarting the animation" - the pause is the part that does
+   the work, the restyle was pure visual damage. */
 .is-scrolling .sp {
-  box-shadow: 0 0 6px 1px rgba(205, 225, 255, 0.6);
   animation-play-state: paused;
 }

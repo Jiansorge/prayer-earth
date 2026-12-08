@@ -2681,32 +2681,49 @@ const stripComments = (text) =>
   // The blur cut alone left a Pixel 7 measuring 85-133ms median frames (and the
   // home page 73ms) while moving: the rest of the .low-power bargain was never
   // ported. The screen-blended sky and glow-field re-blend every frame behind
-  // them during a swipe, the fireflies animate shadowed dots on the main
-  // thread, and the shooting stars repaint their trails - all work the
-  // low-power comment already names as recurring on every scroll.
+  // them during a swipe, and the fireflies animate shadowed dots on the main
+  // thread - all work the low-power comment already names as recurring on
+  // every scroll. What each of those rules may do about it is the question
+  // below: stopping the work and restarting the animation are different things,
+  // and only one of them is invisible.
   const scrollSection = css.slice(css.indexOf('.is-scrolling .prayer-stage'))
+  // Cancel-vs-pause applies to every layer the gate touches, not just the
+  // fireflies it was first written for. Measured with document.getAnimations()
+  // on 2026-12-08: under `animation: none` the sky's dapple and the glow
+  // field's aurora were absent for the whole gesture and came back as NEW
+  // Animation objects at t=0 - each snapping its cycle back to the start on
+  // every scroll - while the fireflies and all 24 sparkles kept their object
+  // ids and a frozen currentTime. A pause saves the same frames (a paused
+  // animation ticks nothing) without the visible restart, so every layer the
+  // gate reaches must be paused and must not be cancelled or hidden.
+  const pausedRule = (sel) =>
+    new RegExp(`\\.is-scrolling ${sel} \\{[^}]*animation-play-state:\\s*paused`).test(scrollSection) &&
+    !new RegExp(`\\.is-scrolling ${sel} \\{[^}]*(display:\\s*none|animation:\\s*none)`).test(scrollSection)
   check(
     'the screen-blended sky stops blending while the page moves',
-    /\.is-scrolling \.sky::before \{[^}]*animation:\s*none[^}]*mix-blend-mode:\s*normal/.test(scrollSection),
+    pausedRule('\\.sky::before') &&
+      /\.is-scrolling \.sky::before \{[^}]*mix-blend-mode:\s*normal/.test(scrollSection),
     scrollSection ? 'is-scrolling keeps the sky screen-blended: every scroll frame pays a blend pass' : 'no .is-scrolling section in styles.css'
   )
   check(
     'the glow field stops blending while the page moves',
-    /\.is-scrolling \.glow-field \{[^}]*animation:\s*none[^}]*mix-blend-mode:\s*normal/.test(scrollSection),
+    pausedRule('\\.glow-field') &&
+      /\.is-scrolling \.glow-field \{[^}]*mix-blend-mode:\s*normal/.test(scrollSection),
     'is-scrolling keeps the glow-field screen-blended: every scroll frame pays a blend pass'
   )
   check(
     'the fireflies pause mid-flight while the page moves',
-    /\.is-scrolling \.fireflies \{[^}]*animation-play-state:\s*paused/.test(scrollSection) &&
-      !/\.is-scrolling \.fireflies \{[^}]*(display:\s*none|animation:\s*none)/.test(scrollSection),
+    pausedRule('\\.fireflies'),
     scrollSection
       ? 'is-scrolling must pause the fireflies, not cancel them: cancelling restarts every light from 0% with its full delay on the next scroll - the reported pulsed rise'
       : 'no .is-scrolling section in styles.css'
   )
   check(
-    'the shooting stars drop their trails while the page moves',
-    /\.is-scrolling \.sp \{[^}]*box-shadow:\s*0 0 6px/.test(scrollSection),
-    'is-scrolling still repaints full shooting-star trails every moving frame'
+    'the sparkles pause without being restyled while the page moves',
+    pausedRule('\\.sp'),
+    scrollSection
+      ? 'is-scrolling must pause the sparkles and leave their glow alone: swapping the halo on and off steps the whole star field twice per gesture - reported as every star flashing'
+      : 'no .is-scrolling section in styles.css'
   )
   // Idle measurements split the pages cleanly: earth view (no fireflies, no
   // sparkles, no theme canvas) idles at 19ms median frames while home sits at
