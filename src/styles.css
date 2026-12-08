@@ -1154,25 +1154,35 @@ html[dir='rtl'] .chooser-arrow.right {
   justify-content: center;
 }
 
-/* Previous/next live in the margins - and do not exist below 1180px, where
-   the card fills the row and there is no margin to give. 1180px is the narrowest
-   window in which a 1000px card still leaves ~68px each side: well past the
-   24px WCAG 2.2 floor, big enough to hit without aiming, and wide enough for
-   the 72px disc to sit almost flush against the card. The gate used to be
-   1200px, which cost the whole 1180-1199 band - including tablet landscape,
-   where a reader got no arrows at all for the sake of 6px of clearance the
-   disc does not need. No phone matches it, which is the point - this is a
-   wide-screen affordance. */
+/* Previous/next live in the margins - and do not exist below 1080px, where
+   the card would have no margin left to give them.
+
+   The gate is the narrowest iPad in landscape, because that is where the
+   report came from: a 10.2in iPad is 1080 CSS px, a mini 1133, the 10.9in and
+   11in Air/Pro 1180, and the 12.9in and 13in 1366/1376. Only the first two
+   were missing out, and those screens have room to spare for arrows. Phones
+   still miss it - the widest phone in landscape is 956px (iPhone 16 Pro Max) -
+   so it stays a wide-screen affordance rather than a phone one. The gate has
+   been 1200px and then 1180px, each trading a band of tablets for a few
+   pixels of clearance the disc does not need. */
 .prayer-edge {
   display: none;
 }
 
-@media (min-width: 1180px) {
+@media (min-width: 1080px) {
   /* Cap the card at a readable measure. Its text used to run to the far edge
      of a 1556px window and fill only the left half of it; the rest was empty
-     card that read as a mistake rather than as space. */
+     card that read as a mistake rather than as space.
+
+     The cap now yields to the margins instead of competing with them.
+     Reserving 72px a side (144px in all) first and giving the card whatever
+     is left makes the strip exactly as wide as the 72px disc at the gate, and
+     it only grows from there. With a fixed 1000px cap a 1080px window would
+     leave 18px: under the 24px WCAG 2.2 floor, and the card would paint over
+     the disc, since the stage comes later in the DOM at the same stacking
+     level and would slice the circle in half. */
   .prayer-stage {
-    max-width: 1000px;
+    max-width: min(1000px, 100% - 144px);
   }
 
   .prayer-edge {
@@ -1180,8 +1190,10 @@ html[dir='rtl'] .chooser-arrow.right {
     top: 0;
     bottom: 0;
     /* Exactly the gap the centred card leaves, so target and card abut with
-       no sliver of dead space between them. */
-    width: calc((100% - 1000px) / 2);
+       no sliver of dead space between them. This is the card's cap inverted -
+       the same expression, written out - so the two cannot drift: a card that
+       yields widens its own margin by the same amount. */
+    width: calc((100% - min(1000px, 100% - 144px)) / 2);
     display: flex;
     align-items: center;
     justify-content: center;

@@ -1943,35 +1943,68 @@ const stripComments = (text) =>
     loadingSpin || 'the play button\'s dark-green ring ships unretinted into a dark sheet'
   )
 
-  // Previous/next live in the margins beside a card capped at 1000px, and only
-  // exist where a margin actually exists. The gate has to clear two independent
-  // bars at once, and it has already failed the second one in production:
+  // Previous/next live in the margins beside a capped card, and only exist
+  // where a margin actually exists. The gate has to clear three independent
+  // bars at once, and it has already failed two of them in production:
   //
-  //  - narrow enough that the windows people really read on get them. Tablet
-  //    landscape lands at 1180-1194px, so a 1200px gate cost that whole band
-  //    every arrow, which is exactly the "i dont see arrows on side" report.
-  //  - wide enough that what is left is a target and not a sliver. The card is
-  //    1000px, the page keeps 22px a side, and WCAG 2.2 wants 24px of gap:
-  //    1000 + 44 + 48 = 1092px minimum.
+  //  - narrow enough that the windows people really read on get them. iPad
+  //    landscape runs 1080 (10.2in), 1133 (mini), 1180 (10.9/11in) and 1366+
+  //    (12.9/13in); a 1180px gate cost the first two every arrow, which is
+  //    exactly the "i dont see arrows on side" report. Phones must still miss
+  //    it - the widest phone landscape is 956px.
+  //  - wide enough that what is left is a target and not a sliver. The page
+  //    keeps 22px a side and WCAG 2.2 wants 24px: against a fixed 1000px card
+  //    that is 1000 + 44 + 48 = 1092px minimum, which is why the card's cap
+  //    yields rather than the gate sitting above the iPads.
+  //  - wide enough for the disc it holds. A margin narrower than the disc lets
+  //    the card paint over it, which reads as a sliced circle rather than an
+  //    arrow.
   //
-  // Both are derived here rather than asserted as bare numbers, so raising the
-  // cap or the padding fails the test instead of silently shrinking the target.
+  // All of it is derived from the source rather than asserted as bare numbers,
+  // so raising the cap or the padding fails the test instead of silently
+  // shrinking the target.
   const edgeStyleAt = pickStyles.search(/\.prayer-edge \{\s*position: absolute/)
   const gateM = edgeStyleAt >= 0
     ? pickStyles.slice(0, edgeStyleAt).match(/@media \(min-width: (\d+)px\)/)
     : null
   const gate = gateM ? Number(gateM[1]) : NaN
   check(
-    'the margin arrows exist on a tablet landscape window',
-    Number.isFinite(gate) && gate <= 1180,
-    Number.isFinite(gate) ? `gate is ${gate}px - tablet landscape tops out near 1180-1194px` : 'gate not found'
+    'the margin arrows exist on an iPad in landscape',
+    Number.isFinite(gate) && gate <= 1080,
+    Number.isFinite(gate)
+      ? `gate is ${gate}px - the narrowest iPad landscape is 1080px (10.2in), the mini 1133px`
+      : 'gate not found'
   )
+  // The cap and the strip are one expression written twice: the card reserves
+  // 72px a side and the strip takes exactly what that leaves. Parsing both
+  // keeps them honest - editing one without the other fails here instead of
+  // shipping a margin that overlaps the card or leaves a sliver.
+  const capM = pickStyles.match(/\.prayer-stage \{\s*max-width: min\(1000px, 100% - (\d+)px\)/)
+  const stripM = pickStyles.match(/\.prayer-edge \{[^}]*width: calc\(\(100% - min\(1000px, 100% - (\d+)px\)\) \/ 2\)/)
+  const reserve = capM && stripM && capM[1] === stripM[1] ? Number(capM[1]) : NaN
+  const glyphRule = ((pickStyles.match(/\.prayer-edge-glyph\s*\{[^}]*\}/) || [''])[0]).replace(/\s+/g, ' ')
+  const discM = glyphRule.match(/width:\s*(\d+)px/)
+  const disc = discM ? Number(discM[1]) : NaN
+  // The margin at the gate: the page's own 22px a side comes off first, the
+  // card then takes min(cap, whatever is left after the reserve), and the
+  // strip is what remains - halved, since it is the same gap on both sides.
+  const contentAtGate = gate - 44
+  const stripAtGate = Number.isFinite(gate) && Number.isFinite(reserve)
+    ? (contentAtGate - Math.min(1000, contentAtGate - reserve)) / 2
+    : NaN
   check(
     'the margin left by that gate is still a real target',
-    Number.isFinite(gate) && (gate - 44 - 1000) / 2 >= 24,
-    Number.isFinite(gate)
-      ? `a ${gate}px gate leaves ${Math.round((gate - 44 - 1000) / 2)}px each side of a 1000px card, WCAG wants 24`
-      : 'gate not found'
+    Number.isFinite(stripAtGate) && stripAtGate >= 24,
+    Number.isFinite(stripAtGate)
+      ? `a ${gate}px gate leaves ${stripAtGate}px each side of the card, WCAG wants 24`
+      : 'the card cap and the arrow strip no longer share one expression'
+  )
+  check(
+    'the margin is wide enough for the disc it holds',
+    Number.isFinite(stripAtGate) && Number.isFinite(disc) && stripAtGate >= disc,
+    Number.isFinite(stripAtGate) && Number.isFinite(disc)
+      ? `a ${gate}px gate leaves ${stripAtGate}px and the disc is ${disc}px - the card would paint over the overflow`
+      : 'the disc width could not be read'
   )
   // Hidden at the ends of the list rather than greyed out - and display:none
   // rather than opacity:0, so it also leaves the tab order and the accessibility
@@ -1984,7 +2017,6 @@ const stripComments = (text) =>
   )
   // The glyph sits on an opaque disc because it is text over a live globe, and
   // axe reads colour contrast off whatever is directly behind it.
-  const glyphRule = ((pickStyles.match(/\.prayer-edge-glyph\s*\{[^}]*\}/) || [''])[0]).replace(/\s+/g, ' ')
   check(
     'the margin arrow is legible against whatever the globe is doing',
     /background:\s*var\(--bg-1\)/.test(glyphRule) && /width:\s*72px/.test(glyphRule),
