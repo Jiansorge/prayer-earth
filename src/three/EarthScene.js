@@ -161,7 +161,9 @@ const FRAG = /* glsl */ `
 const SIL_FRAG = /* glsl */ `
   uniform float uTime;
   uniform float uGlow;
+  uniform float uHasMask;
   uniform sampler2D uDayTex;
+  uniform sampler2D uMaskTex;
   varying vec3 vNormal;
   varying vec3 vPos;
 
@@ -176,25 +178,36 @@ const SIL_FRAG = /* glsl */ `
     vec3 sp = normalize(vPos);
     vec2 uv = equirect(sp);
 
+    // Land comes from the shipped binary mask: a clean coastline at the mask's
+    // own resolution. The luminance classification below is only the frame
+    // before that mask arrives - it runs over a clouded photo, so the edge it
+    // draws is a soft smudge rather than a coast.
+    float masked = step(0.5, texture2D(uMaskTex, uv).r);
     vec3 day = texture2D(uDayTex, uv).rgb;
     float lum = dot(day, vec3(0.299, 0.587, 0.114));
-    float land = smoothstep(0.09, 0.17, lum) * step(-0.01, day.g - day.b);
+    float classified = smoothstep(0.09, 0.17, lum) * step(-0.01, day.g - day.b);
+    float land = mix(classified, masked, uHasMask);
 
     vec3 n = normalize(vNormal);
     vec3 viewDir = normalize(cameraPosition - vPos);
     float fres = pow(1.0 - clamp(dot(n, viewDir), 0.0, 1.0), 2.5);
 
-    // a barely-there silhouette — effectively 100% dark. The prayer-view globe
-    // should read only as a faint thinning where land sits, so the prayer
-    // lights and text carry all the attention. No moon-like rim glow.
-    float fillA = land * (0.003 + 0.002 * uGlow) * (0.5 + 0.5 * fres);
+    // Land has to read. The old fill was 0.003 - and the colour was
+    // multiplied by fillA a second time on top of that - so the prayer-view
+    // globe drew essentially nothing: what the reader actually saw was the
+    // cloud shell, which is the reported "background earth looks low res"
+    // (there was no earth in it) and "a bit too bright" (white noise at 0.24
+    // was the brightest thing behind the words). Land is now a real, still-dim
+    // landmass and the clouds are the half that was trimmed - see uDim in
+    // buildCloudShell.
+    float fillA = land * (0.62 + 0.22 * uGlow) * (0.72 + 0.28 * fres);
     float rimA = 0.0;
     float shore = 0.0;
 
-    vec3 col = vec3(0.03, 0.07, 0.055) * fillA;
+    vec3 col = vec3(0.10, 0.22, 0.17);
 
     float alpha = fillA;
-    if (alpha < 0.002) discard;
+    if (alpha < 0.004) discard;
     gl_FragColor = vec4(col, min(alpha, 1.0));
   }
 `
@@ -332,6 +345,7 @@ const CLOUD_VERT = /* glsl */ `
 
 const CLOUD_FRAG = /* glsl */ `
   uniform float uTime;
+  uniform float uDim;
   varying vec3 vPos;
 
   // cheap 3D hash — no texture wrap, no UV seam
@@ -375,7 +389,13 @@ const CLOUD_FRAG = /* glsl */ `
     float cloud = smoothstep(0.52, 0.68, n) * band;
     cloud *= smoothstep(0.38, 0.48, n);
 
-    gl_FragColor = vec4(1.0, 1.0, 1.0, cloud * 0.24);
+    // uDim: the prayer view shares this shell with the full Earth, and white
+    // cloud at 0.24 was the brightest thing behind the prayer words while
+    // carrying no geography at all - the "a bit too bright" half of the
+    // backdrop report. The full Earth keeps 1.0 (uDim is set in
+    // buildCloudShell); the backdrop halves it, now that the land silhouette
+    // carries the structure the clouds used to fake.
+    gl_FragColor = vec4(1.0, 1.0, 1.0, cloud * 0.24 * uDim);
   }
 `
 
@@ -564,9 +584,10 @@ export class EarthScene {
 
     const loader = new THREE.TextureLoader()
     // The land mask is read by the full Earth shader and by the grid used to
-    // keep every light on land. The prayer backdrop builds the small mask grid
-    // too (it never uploads a texture) so its lights snap onto land the same
-    // way — building only the tiny grid is fast and never froze slow devices.
+    // keep every light on land. The prayer backdrop builds that grid AND
+    // samples the mask itself in SIL_FRAG, so it uploads the texture too -
+    // a 1024x512 canvas, one small GPU upload on a view that already carries
+    // a WebGL scene.
     this.maskTex = this.buildLandMaskCanvas()
     // Try a dedicated land/ocean mask first; if it's not shipped, fall back to
     // classifying the day photo when it loads.
@@ -780,7 +801,9 @@ if (this._readyTimer) clearTimeout(this._readyTimer)
       uniforms: {
         uTime: { value: 0 },
         uGlow: { value: this.glow },
-        uDayTex: { value: dayTex }
+        uDayTex: { value: dayTex },
+        uMaskTex: { value: this.maskTex },
+        uHasMask: { value: 0 }
       },
       transparent: true,
       depthWrite: false
@@ -881,7 +904,7 @@ if (this._readyTimer) clearTimeout(this._readyTimer)
     const mat = new THREE.ShaderMaterial({
       vertexShader: CLOUD_VERT,
       fragmentShader: CLOUD_FRAG,
-      uniforms: { uTime: { value: 0 } },
+      uniforms: { uTime: { value: 0 }, uDim: { value: this.backdrop ? 0.45 : 1 } },
       transparent: true,
       depthWrite: false
     })
@@ -1252,9 +1275,11 @@ if (this._readyTimer) clearTimeout(this._readyTimer)
   buildLandMaskCanvas(scale = null) {
     // Low-power devices get a half-res mask — a fraction of the pixel work for
     // the same coastline, since the mask is upsampled by the GPU anyway. The
-    // prayer backdrop only needs the grid to snap ocean lights onto land, so
-    // it builds half that scale again (fast, and never uploaded as a texture).
-    const S = scale ?? (this.backdrop ? 0.25 : this.lowPower ? 0.5 : 1)
+    // prayer backdrop used to build half that scale again because it only
+    // needed the grid to snap ocean lights onto land; it now SAMPLES this mask
+    // too (SIL_FRAG), so it sits at the same half-res as a weak full Earth —
+    // 1024x512, about 1.9 device pixels per texel behind a prayer card.
+    const S = scale ?? (this.backdrop ? 0.5 : this.lowPower ? 0.5 : 1)
     const W = Math.round(2048 * S)
     const H = Math.round(1024 * S)
     const c = document.createElement('canvas')
@@ -1267,7 +1292,6 @@ if (this._readyTimer) clearTimeout(this._readyTimer)
     // light is allowed to sit, while the generous mask above keeps continents
     // rendering as land even where the texture looks bluish.
     this._snap = this._maskCtx.createImageData(W, H)
-    if (this.backdrop) return null
     this.maskTex = new THREE.CanvasTexture(c)
     this.maskTex.colorSpace = THREE.NoColorSpace
     // Wraps horizontally so there's no seam at the anti-meridian (Pacific).
@@ -1311,7 +1335,18 @@ if (this._readyTimer) clearTimeout(this._readyTimer)
     this._snap.data.set(id.data)
     this.buildSnapComponents()
     this._maskCtx.putImageData(this._maskData, 0, 0)
+    this._publishMask()
+  }
+
+  // Hand a finished mask to whichever shader is drawing it. Only the prayer
+  // backdrop's SIL_FRAG carries uHasMask - the full Earth has always sampled
+  // uMaskTex directly - so the guard is what lets both mask builders call
+  // this without the other path growing a uniform it does not use.
+  _publishMask() {
     if (this.maskTex) this.maskTex.needsUpdate = true
+    if (this.earthMat && this.earthMat.uniforms.uHasMask) {
+      this.earthMat.uniforms.uHasMask.value = 1
+    }
   }
 
   // Ancillary: after the strict snap mask is built, flood-fill connected
@@ -1624,7 +1659,7 @@ const arcticRow = Math.floor((H * 10) / 180)
       // so a prayer light can never float at sea.
       this.buildSnapComponents()
       this._maskCtx.putImageData(this._maskData, 0, 0)
-      if (this.maskTex) this.maskTex.needsUpdate = true
+      this._publishMask()
     } catch (e) {
       // If the strict classifier fails, clear _snap so isDeepOcean falls back
       // to the conservative rule — never let a code error float lights at sea.

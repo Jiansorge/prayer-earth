@@ -2165,6 +2165,52 @@ const stripComments = (text) =>
     landRule || '.efg-land rule not found'
   )
 
+  // The CSS half above only covers the no-WebGL path. The live WebGL backdrop
+  // drew no land AT ALL: SIL_FRAG's fill was 0.003 and the colour was then
+  // multiplied by that fill a second time, so the prayer-view globe was
+  // transparent and the only thing a reader saw behind the words was the
+  // cloud shell - white noise at 0.24, which is both halves of the report:
+  // no earth in it (hence "low res") and the brightest thing behind the text
+  // (hence "a bit too bright"). Proven by A/B in scripts/probe-backdrop.mjs:
+  // setting the cloud alpha to 0 blanks the globe entirely, so the smudges
+  // were never geography.
+  const silBody = globeShaderSrc.slice(
+    globeShaderSrc.indexOf('const SIL_FRAG'),
+    globeShaderSrc.indexOf('const HALO_FRAG')
+  )
+  check(
+    'the prayer backdrop draws real land instead of a 0.003 ghost',
+    /float fillA = land \* \(0\.62 \+ 0\.22 \* uGlow\)/.test(silBody) &&
+      !/0\.003 \+ 0\.002 \* uGlow/.test(silBody) &&
+      !/vec3 col = vec3\(0\.03, 0\.07, 0\.055\) \* fillA/.test(silBody),
+    (silBody.match(/float fillA = [^;]+;/) || ['SIL_FRAG fillA line not found'])[0]
+  )
+  check(
+    'the silhouette reads the shipped coastline mask, not a clouded photo',
+    /uniform sampler2D uMaskTex/.test(silBody) &&
+      /step\(0\.5, texture2D\(uMaskTex, uv\)\.r\)/.test(silBody) &&
+      /float land = mix\(classified, masked, uHasMask\)/.test(silBody),
+    'the luminance classification stays only as the frame before the mask arrives'
+  )
+  check(
+    'the backdrop uploads the mask it samples and flips to it when it lands',
+    !/if \(this\.backdrop\) return null/.test(globeShaderSrc) &&
+      /uMaskTex: \{ value: this\.maskTex \}/.test(globeShaderSrc) &&
+      /uniforms\.uHasMask\.value = 1/.test(globeShaderSrc),
+    'buildLandMaskCanvas used to skip the texture for the backdrop, so SIL_FRAG had nothing to sample'
+  )
+  const cloudBody = globeShaderSrc.slice(
+    globeShaderSrc.indexOf('const CLOUD_FRAG'),
+    globeShaderSrc.indexOf('function buildLightKeys')
+  )
+  check(
+    'the cloud shell is halved behind the prayer words and untouched on the Earth view',
+    /uniform float uDim/.test(cloudBody) &&
+      /cloud \* 0\.24 \* uDim/.test(cloudBody) &&
+      /uDim: \{ value: this\.backdrop \? 0\.45 : 1 \}/.test(globeShaderSrc),
+    (cloudBody.match(/gl_FragColor = vec4\(1\.0[^;]*;/) || ['cloud alpha line not found'])[0]
+  )
+
   // (7) The avatar default was fixed at the source, but profile is persisted:
   // every existing install still carries the bad value, so persist's merge has
   // to heal it. The bad sequence is built from code points so store.js never
