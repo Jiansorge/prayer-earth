@@ -2047,8 +2047,18 @@ html[dir='rtl'] .prayer-edge.right {
   /* The land layer is the brightest thing behind the prayer words (screen
      blend adds light over the ocean), so it is where "a bit too bright" lives.
      Trimmed, but only as far as the coastlines still read: those are the
-     contrast that keeps the globe legible as Earth rather than a dark disc. */
-  filter: grayscale(1) sepia(0.5) saturate(1.6) hue-rotate(88deg) brightness(0.8);
+     contrast that keeps the globe legible as Earth rather than a dark disc.
+
+     The chain itself was the grey "low res" read: sepia(0.5) on white leaves
+     almost no chroma (C~12/255) for saturate(1.6) to grow and for
+     hue-rotate(88deg) to turn, so the land came out neutral grey-blue -
+     measured #49596b against the live shader's vec3(0.10, 0.22, 0.17) land.
+     Darkening FIRST gives sepia a real tone to saturate (white -> 0.3
+     brightness -> (76,76,76) -> sepia -> a brown with C~64), the hue-rotate
+     then has something to swing into green, and a final brightness lands on
+     the shader's own #1a3829. The black ocean stays black through every step,
+     so only the land moves. */
+  filter: grayscale(1) brightness(0.3) sepia(1) saturate(2) hue-rotate(100deg) brightness(0.45);
   opacity: 0.78;
 }
 

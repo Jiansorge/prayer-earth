@@ -2023,6 +2023,50 @@ const stripComments = (text) =>
     glyphRule || '.prayer-edge-glyph rule not found'
   )
 
+  // --- Dec 19, 2026: white text on the gold controls (iPad only) ------------
+  // "the font is white for the active play button and for the chip in the
+  // horizontal prayer list - white on bright yellow is hard to read." Every
+  // rule that paints those controls ships dark-on-gold, and probe-webkit
+  // measures rgb(13, 34, 20) on the gold gradient in the Safari engine too, so
+  // the ink and the gradient travel together here: a future rule that drops a
+  // light colour onto one of these selectors is the reported bug, and fails.
+  const goldBtnRule = ((pickStyles.match(/\.ctrl-btn \{[^}]*\}/) || [''])[0]).replace(/\s+/g, ' ')
+  check(
+    'the play button keeps dark ink on its gold disc',
+    /color:\s*#0d2214/.test(goldBtnRule) && /var\(--gold-soft\),\s*var\(--gold\)/.test(goldBtnRule),
+    goldBtnRule || '.ctrl-btn rule not found'
+  )
+  const onChipRule = ((pickStyles.match(/\.chooser \.chip\.on \{[^}]*\}/) || [''])[0]).replace(/\s+/g, ' ')
+  check(
+    'the active prayer chip keeps dark ink on its gold wash',
+    /color:\s*#0d2214/.test(onChipRule) && /var\(--gold-soft\),\s*var\(--gold\)/.test(onChipRule),
+    onChipRule || '.chooser .chip.on rule not found'
+  )
+  // Scan every rule that selects a gold-backed control for a light colour.
+  // The stop/repeat/tune buttons and the paused footer button are deliberately
+  // excluded: they sit on translucent DARK backgrounds, where --ink is correct.
+  // So is the tune sheet's own .voice-chip.on base rule - the shared override
+  // below restates it with !important on the gold wash, which is what renders.
+  const goldBacked = /(\.ctrl-btn(?!\.(stop|repeat|tune))|\.chip\.on)/
+  const lightInk = /color:\s*(#f{3,6}\b|white|var\(--ink(?:-dim|-faint)?\))/
+  const lightOnGold = [...pickStyles.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter((m) => goldBacked.test(m[1]) && lightInk.test(m[2]))
+    .map((m) => m[1].trim().replace(/\s+/g, ' '))
+  check(
+    'no rule paints the gold-backed controls white',
+    lightOnGold.length === 0,
+    lightOnGold.join(' | ') || 'none found'
+  )
+  // The three that share the golden wash get it (and the dark ink) from one
+  // override, and it has to stay !important or a component's own colour wins.
+  const goldWash = ((pickStyles.match(/\.chip\.on,[^{]*\{[^}]*\}/) || [''])[0]).replace(/\s+/g, ' ')
+  check(
+    'the shared gold wash overrides whatever the component asked for',
+    /color:\s*#0d2214\s*!important/.test(goldWash) &&
+      /var\(--gold-soft\),\s*var\(--gold\)\)\s*!important/.test(goldWash),
+    goldWash || 'the .chip.on / .voice-chip.on / .nav-play.on override not found'
+  )
+
   // --- Reported fixes from the 2026-12-06 staging review -------------------
   // Each of these was a real field bug; the checks are derived from the source
   // so a revert fails loudly instead of shipping quietly.
@@ -2160,8 +2204,20 @@ const stripComments = (text) =>
   const landRule = ((pickStyles.match(/\.efg-land \{[^}]*\}/) || [''])[0]).replace(/\s+/g, ' ')
   check(
     'the land layer is trimmed but still reads as coastline',
-    /brightness\(0\.8\)/.test(landRule) && /opacity:\s*0\.78/.test(landRule) &&
+    /brightness\(0\.45\)/.test(landRule) && /opacity:\s*0\.78/.test(landRule) &&
       /mix-blend-mode:\s*screen/.test(landRule),
+    landRule || '.efg-land rule not found'
+  )
+  // The static land must be GREEN, not the neutral grey the old chain produced:
+  // sepia(0.5) on white leaves chroma C~12/255, so hue-rotate had nothing to
+  // turn and the mask rendered #49596b where the live shader draws
+  // vec3(0.10, 0.22, 0.17). Darkening before sepia is what gives the chain a
+  // tone to saturate; the order is the fix, not the numbers.
+  check(
+    'the static land darkens before it tints, so the hue lands on green',
+    /grayscale\(1\) brightness\(0\.3\) sepia\(1\) saturate\(2\) hue-rotate\(100deg\) brightness\(0\.45\)/.test(
+      landRule
+    ),
     landRule || '.efg-land rule not found'
   )
 

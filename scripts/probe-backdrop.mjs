@@ -134,6 +134,79 @@ async function shoot(label, extraArgs) {
   const file = path.join(OUT, `backdrop-${label}.png`)
   if (el) await el.screenshot({ path: file })
   console.log(`[backdrop] ${label}: ${JSON.stringify(info)} -> ${file}`)
+
+  // The globe on its own, without the prayer card's backdrop-filter blurring
+  // over it: the full-page shot shows what the reader sees, this one shows
+  // whether the land itself is sharp and green or a soft grey smudge. The card
+  // is lifted first - an element screenshot captures whatever paints over the
+  // box, which is exactly the blur we are trying to look past.
+  const globe = info.path === 'static' ? await page.$('.earth-fallback-compact .efg') : null
+  let hideStyle = null
+  if (globe) {
+    hideStyle = await page.addStyleTag({
+      content:
+        '.prayer-stage,.chooser-wrap,.controls,.nav,.prayer-edge{visibility:hidden !important}' +
+        /* the spin never lets the element "stabilize" for an element screenshot */
+        '.efg-spin{animation:none !important;transform:translateX(-12.5%) !important}'
+    })
+    await page.waitForTimeout(300)
+    const gfile = path.join(OUT, `globe-${label}.png`)
+    // Clip, not elementHandle.screenshot: the backdrop's own fade-in animation
+    // never lets the element count as "stable", so Playwright's element path
+    // waits forever. CDP's raw capture skips Playwright's font/stability waits
+    // (document.fonts.ready hangs on this page after the card is hidden) and
+    // reads the same pixels.
+    const box = await globe.boundingBox()
+    try {
+      const cdp = await context.newCDPSession(page)
+      const shot = await cdp.send('Page.captureScreenshot', {
+        format: 'png',
+        clip: { ...box, scale: 1 },
+        captureBeyondViewport: true
+      })
+      fs.writeFileSync(gfile, Buffer.from(shot.data, 'base64'))
+      console.log(`[backdrop] ${label}: globe -> ${gfile}`)
+    } catch (e) {
+      console.log(`[backdrop] ${label}: globe shot failed - ${e.message}`)
+    }
+  } else {
+    const canvas = await page.$('.earth-backdrop-canvas canvas')
+    if (canvas) {
+      const gfile = path.join(OUT, `globe-${label}.png`)
+      await canvas.screenshot({ path: gfile }).catch(() => {})
+      console.log(`[backdrop] ${label}: canvas -> ${gfile}`)
+    }
+  }
+  // The earth view's own static fallback (EarthPage -> StaticEarth, the
+  // non-compact one at full brightness) shares this land rule, so it is shot
+  // too: a tint tuned behind the prayer card must not leave the full-size
+  // globe too dark to read. The card-hiding style comes off first.
+  if (hideStyle) await hideStyle.evaluate((el) => el.remove()).catch(() => {})
+  await page.evaluate(() => {
+    location.hash = '#/earth'
+  })
+  await page.waitForTimeout(3000)
+  const earthEfg = await page.$('.earth-fallback .efg, .efg')
+  if (earthEfg) {
+    const hfile = path.join(OUT, `earth-${label}.png`)
+    const hbox = await earthEfg.boundingBox()
+    if (hbox) {
+      try {
+        const cdp = await context.newCDPSession(page)
+        const shot = await cdp.send('Page.captureScreenshot', {
+          format: 'png',
+          clip: { ...hbox, scale: 1 },
+          captureBeyondViewport: true
+        })
+        fs.writeFileSync(hfile, Buffer.from(shot.data, 'base64'))
+        console.log(`[backdrop] ${label}: earth fallback -> ${hfile}`)
+      } catch (e) {
+        console.log(`[backdrop] ${label}: earth shot failed - ${e.message}`)
+      }
+    }
+  } else {
+    console.log(`[backdrop] ${label}: no static globe on the earth view (live scene there)`)
+  }
   await browser.close()
   return info
 }
