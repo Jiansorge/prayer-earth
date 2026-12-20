@@ -193,9 +193,24 @@ const chips = await evaljs(`document.querySelectorAll('.chooser .chip:not(.chip-
 ok('prayer chips render', chips === buddhism.prayers.length, `chips=${chips} expected=${buddhism.prayers.length}`)
 
 // ---- deep link: full earth view ----
+// Same invariant as the backdrop check above: the earth view renders EITHER the
+// live WebGL scene (a canvas) OR the documented static fallback. The old
+// canvas-only assertion went stale when GitHub's runner lost WebGL2 (Dec 8
+// smoke: webgl2=true, today: webgl2=false) - on the static path EarthPage
+// swaps <EarthScene> for <StaticEarth>, so no canvas exists and the check
+// could only ever time out, no matter what the app did.
 await send('Page.navigate', { url: `${APP}/#/earth` })
-const earth = await waitFor(`!!document.querySelector('.earth-view canvas')`, 12000)
-ok('full earth view renders via deep link', !!earth)
+const earthReady = await waitFor(`(() => {
+  const root = document.querySelector('.earth-view')
+  return !!root && (!!root.querySelector('canvas') || !!root.querySelector('.earth-fallback'))
+})()`, 12000)
+const earthInfo = await evaljs(`(() => {
+  const root = document.querySelector('.earth-view')
+  if (!root) return 'missing'
+  if (root.querySelector('canvas')) return 'live'
+  return root.querySelector('.earth-fallback') ? 'static' : 'blank'
+})()`)
+ok('full earth view renders via deep link', !!earthReady, earthInfo)
 
 // ---- hashed assets + vendor chunk actually loaded ----
 const hashed = await evaljs(`(() => { const s = performance.getEntriesByType('resource').filter(r => /\\/assets\\/.*\\.(js|css)/.test(r.name)).map(r => r.name); return JSON.stringify({ count: s.length, three: s.filter(n => /three-/.test(n)).length }) })()`)
