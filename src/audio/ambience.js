@@ -88,6 +88,15 @@ export const BED_HEADROOM = 7.5
 // five - see the builder) and is unchanged, so it stays the anchor the other
 // six scale against.
 //
+// Forest was re-measured on 2026-12-20 when it and Warming Pad were pulled
+// apart (see the builders): stepping the pad back and leaning on the leaf
+// layer moved its raw to 0.0522, so its trim went 1.17 -> 1.37. Warm moved
+// too - its slower, deeper swell sits lower inside the 6 s measurement
+// window - so 0.83 -> 0.92 puts it back on the rack with headroom (the band
+// measured 1.147x at 0.83, too close to the 1.15x line to ship). Same rule
+// as Ocean/Rain above: the builder sets the tone, the trim sets the level,
+// and the band test is what proves the two together.
+//
 // Kept as one table at the single choke point every bed passes through
 // (the bus ramp in buildPreset), so rebuilding a generator can never
 // silently re-unbalance the rack, and the values are testable without an
@@ -97,9 +106,9 @@ export const PRESET_TRIM = {
   ocean: 0.67,
   temple: 1.4,
   rain: 1.04,
-  forest: 1.17,
+  forest: 1.37,
   space: 0.61,
-  warm: 0.83
+  warm: 0.92
 }
 
 export function bedTarget({ level, ambienceLevel, gate }) {
@@ -192,6 +201,8 @@ export class AmbientEngine {
     this.presetId = 'reiki'
     this.presetStops = []
     this.presetBus = null
+    // The reiki bed's 777 Hz tone stage (see _tone); null on every other bed.
+    this.presetTone = null
     this.chanBus = null
     this._noise = null
     this._stateWatch = false
@@ -431,6 +442,20 @@ export class AmbientEngine {
     stops.push(src)
   }
 
+  // One filter the whole bed passes through before its bus: a per-preset tone
+  // stage, so a bed's top can be shaped in one place instead of inside every
+  // layer. Pushed onto stops like the rest - a BiquadFilter has no stop(), so
+  // teardown only disconnects it. Exposed as engine.presetTone for the test.
+  _tone(bus, stops, { type = 'lowpass', freq, q = 0.707 }) {
+    const f = this.ctx.createBiquadFilter()
+    f.type = type
+    f.frequency.value = freq
+    f.Q.value = q
+    f.connect(bus)
+    stops.push(f)
+    return f
+  }
+
   // Sparse singing-bowl strikes on a slow, jittery interval.
   _bells(bus, stops, { root = 196, gain = 0.05, every = 9 }) {
     const ctx = this.ctx
@@ -491,14 +516,24 @@ export class AmbientEngine {
       // phone speaker (which cannot reproduce the 130 Hz fundamental, so the
       // mid layer is load-bearing, not decoration).
       //
+      // Tone stage (2026-12-20): the whole bed now passes ONE 777 Hz low-pass
+      // before the bus, as requested ("add a 777 Hz low-pass to tame it").
+      // Measured honestly by scripts/probe-bed-tone.mjs: only 0.6% of this
+      // bed's energy already sits above 777 Hz, so the filter removes about
+      // 0.33 dB - it is a ceiling that guarantees the top can never creep in,
+      // not an audible tone change. The bed itself was rebuilt dark on
+      // 2026-11-27 and stays there.
+      //
       // The chord change moves the raw level too, but the rebuilt bed measures
       // 0.0714 against the rack's 0.0707 - within 1% of where the five-note
       // version sat - so PRESET_TRIM is unchanged rather than recomputed. The
       // band itself is re-proven on every run: test-audio-ambient renders all
       // seven through OfflineAudioContext and fails above 1.15x (1.012x here).
       reiki: (b, s) => {
-        this._pad(b, s, { notes: [130.81, 196.0, 261.63], gain: 0.04, filter: 250, breathe: 0.03, pulse: 0.12, pulseDepth: 0.32 })
-        this._air(b, s, { gain: 0.02, filter: 'bandpass', freq: 440, q: 0.55, lfo: 0.035, depth: 150 })
+        const tb = this._tone(b, s, { freq: 777 })
+        this.presetTone = tb
+        this._pad(tb, s, { notes: [130.81, 196.0, 261.63], gain: 0.04, filter: 250, breathe: 0.03, pulse: 0.12, pulseDepth: 0.32 })
+        this._air(tb, s, { gain: 0.02, filter: 'bandpass', freq: 440, q: 0.55, lfo: 0.035, depth: 150 })
       },
       // Ocean Hush — low pad under a slowly breathing band of surf noise, with
       // a slow tidal swell.
@@ -546,9 +581,17 @@ export class AmbientEngine {
         this._air(b, s, { gain: 0.038, filter: 'bandpass', freq: 1300, q: 0.55, lfo: 0.06, depth: 200 })
       },
       // Forest Stillness — airy leaves and a distant mid pad, pulsing gently.
+      //
+      // 2026-12-20, pulled apart from Warming Pad: measured side by side, the
+      // two were near-twins - a 4-band profile distance of 0.058 where
+      // distinct beds sit at 0.19-0.24 (scripts/probe-bed-tone.mjs) - because
+      // both are G-rooted pads at nearly the same pulse rate. Forest takes the
+      // airy end of that pair: the body steps back a notch, the leaf layer
+      // moves up in level and centre, widens (lower Q) and sweeps faster and
+      // further, so it reads as movement rather than as a second chord.
       forest: (b, s) => {
-        this._pad(b, s, { notes: [98.0, 146.83, 196.0], gain: 0.035, filter: 380, breathe: 0.05, pulse: 0.14, pulseDepth: 0.35 })
-        this._air(b, s, { gain: 0.045, filter: 'bandpass', freq: 950, q: 0.8, lfo: 0.08, depth: 300 })
+        this._pad(b, s, { notes: [98.0, 146.83, 196.0], gain: 0.03, filter: 380, breathe: 0.05, pulse: 0.14, pulseDepth: 0.35 })
+        this._air(b, s, { gain: 0.05, filter: 'bandpass', freq: 1150, q: 0.6, lfo: 0.11, depth: 400 })
       },
       // Deep Space — a very low, warm, wide drone with a slow deep pulse. The
       // old version had a 880/1174 Hz "shimmer" pad that read as tinny and
@@ -559,10 +602,18 @@ export class AmbientEngine {
         this._pad(b, s, { notes: [55.0, 82.41, 110.0, 164.81], gain: 0.05, filter: 300, detune: 14, breathe: 0.03, pulse: 0.08, pulseDepth: 0.45 })
         this._air(b, s, { gain: 0.02, filter: 'bandpass', freq: 380, q: 0.5, lfo: 0.04, depth: 120 })
       },
-      // Warming Pad — a close, mid-low chord with a steady gentle pulse.
+      // Warming Pad — the close, heavy one. 2026-12-20, pulled apart from
+      // Forest Stillness (see that bed's note for the measurement): this takes
+      // the dark end. The top voice goes, so the chord sits at G2-B2-D3
+      // instead of reaching up to G3; the pulse slows from 0.18 to 0.125 Hz
+      // (8 s - the floor the 6 s loudness window allows, see the reiki note)
+      // and runs deeper, so it swells like something large and near rather
+      // than tapping along; the breath steadies; and the air layer thins to a
+      // trace. Note that a sine pad has no harmonics, so its lowpass barely
+      // moves the sound - the darkness here IS the voicing, not the filter.
       warm: (b, s) => {
-        this._pad(b, s, { notes: [98.0, 116.54, 146.83, 196.0], gain: 0.045, filter: 460, breathe: 0.06, pulse: 0.18, pulseDepth: 0.3 })
-        this._air(b, s, { gain: 0.02, filter: 'bandpass', freq: 560, q: 0.5, lfo: 0.06, depth: 160 })
+        this._pad(b, s, { notes: [98.0, 116.54, 146.83], gain: 0.045, filter: 460, breathe: 0.04, pulse: 0.125, pulseDepth: 0.45 })
+        this._air(b, s, { gain: 0.012, filter: 'bandpass', freq: 460, q: 0.5, lfo: 0.05, depth: 120 })
       }
     }
   }
@@ -576,6 +627,7 @@ export class AmbientEngine {
     const stops = this.presetStops || []
     this.presetStops = []
     this.presetBus = null
+    this.presetTone = null
     if (!this.ctx) return
     const t = this.ctx.currentTime
     if (bus) {
@@ -627,6 +679,9 @@ export class AmbientEngine {
     bus.connect(this.master)
     this.presetBus = bus
     this.presetStops = []
+    // Cleared before the build: only the reiki builder installs a tone stage,
+    // and a stale node from the previous bed must not read as the new one's.
+    this.presetTone = null
     build(bus, this.presetStops)
     this.presetId = id
     note(`preset ${id}`)

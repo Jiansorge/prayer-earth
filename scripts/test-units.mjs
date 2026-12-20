@@ -1777,11 +1777,17 @@ const stripComments = (text) =>
   // into the shared bus is notes x gain (+ its air layer) - an upper bound, and
   // the number that made a five-note bed louder than a three-note one at the
   // same "0.05".
+  //
+  // The first argument is matched loosely (\w+) rather than as `b`: a builder
+  // that routes through a tone stage (_tone) hands its layers a different bus
+  // node, and the arithmetic is about the layers, not about what they connect
+  // to. It was `_pad(b, s` and silently returned null the moment reiki got
+  // its 777 Hz stage.
   const stacked = (name) => {
     const body = new RegExp(`${name}: \\(b, s\\) => \\{([\\s\\S]*?)\\n      \\}`).exec(ambSrc)
     if (!body) return null
-    const pad = /_pad\(b, s, \{ notes: \[([^\]]+)\], gain: ([\d.]+)/.exec(body[1])
-    const air = /_air\(b, s, \{ gain: ([\d.]+)/.exec(body[1])
+    const pad = /_pad\(\w+, s, \{ notes: \[([^\]]+)\], gain: ([\d.]+)/.exec(body[1])
+    const air = /_air\(\w+, s, \{ gain: ([\d.]+)/.exec(body[1])
     if (!pad || !air) return null
     return pad[1].split(',').length * Number(pad[2]) + Number(air[1])
   }

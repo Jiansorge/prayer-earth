@@ -433,6 +433,104 @@ try {
         JSON.stringify(Object.fromEntries(levels.map(([k, v]) => [k, +v.toFixed(4)]))))
     })
 
+    // ---- two reports, pinned where they were fixed ------------------------
+    // 1. "add a 777 Hz low-pass to tame [Reiki Drift]" (2026-12-20). The bed
+    //    gets a tone stage (_tone) that everything passes through before the
+    //    bus; the contract is the node itself, because what it removes is
+    //    honest-but-tiny (0.6% of the bed's energy sits above 777 Hz - see
+    //    scripts/probe-bed-tone.mjs) and no level assertion could tell a real
+    //    tone stage from a comment.
+    // 2. "Forest Stillness and Warming Pad are too similar" (2026-12-20).
+    //    Measured side by side their 4-band profiles were 0.058 apart while
+    //    distinct beds sit at 0.19-0.24, so the retune had to move a number
+    //    anyone can re-measure - otherwise "slightly airier" is a claim, not
+    //    a fix, and the next small tweak could walk them back together.
+    const toneContracts = await page.evaluate(async () => {
+      const { AmbientEngine } = await import('/src/audio/ambience.js')
+      let lcg = 42
+      const real = Math.random
+      Math.random = () => {
+        lcg = (lcg * 1664525 + 1013904223) >>> 0
+        return lcg / 4294967296
+      }
+      try {
+        const sr = 44100
+        const build = (id) => {
+          const octx = new OfflineAudioContext(2, sr * 6, sr)
+          const e = new AmbientEngine()
+          e.ctx = octx
+          e.master = octx.createGain()
+          e.master.connect(octx.destination)
+          e.buildPreset(id)
+          return { octx, e }
+        }
+        const render = async (id, shape) => {
+          const { octx, e } = build(id)
+          if (shape) {
+            const f = octx.createBiquadFilter()
+            f.type = shape.type
+            f.frequency.value = shape.freq
+            f.Q.value = shape.q ?? 0.707
+            e.presetBus.disconnect()
+            e.presetBus.connect(f)
+            f.connect(e.master)
+          }
+          const out = await octx.startRendering()
+          const d = out.getChannelData(0)
+          const skip = Math.floor(sr * 1.1)
+          let sum = 0
+          let n = 0
+          for (let i = skip; i < d.length; i++) {
+            sum += d[i] * d[i]
+            n++
+          }
+          return Math.sqrt(sum / n)
+        }
+        const reikiTone = build('reiki').e.presetTone
+        const warmTone = build('warm').e.presetTone
+        const profiles = {}
+        for (const id of ['forest', 'warm']) {
+          const plain = await render(id, null)
+          const b = {}
+          for (const freq of [120, 300, 700, 1600]) {
+            b[freq] = (await render(id, { type: 'bandpass', freq })) / plain
+          }
+          profiles[id] = b
+        }
+        const dist = Math.sqrt(
+          [120, 300, 700, 1600].reduce((s, k) => s + (profiles.forest[k] - profiles.warm[k]) ** 2, 0)
+        )
+        return {
+          reiki: reikiTone
+            ? { type: reikiTone.type, freq: reikiTone.frequency.value, q: reikiTone.Q.value }
+            : null,
+          warm: warmTone ? { type: warmTone.type, freq: warmTone.frequency.value } : null,
+          profiles,
+          dist
+        }
+      } finally {
+        Math.random = real
+      }
+    })
+    note(`tone: reiki=${JSON.stringify(toneContracts.reiki)} warm=${JSON.stringify(toneContracts.warm)}`)
+    note(`forest-vs-warm distance=${toneContracts.dist.toFixed(3)} ` +
+      `forest=${JSON.stringify(toneContracts.profiles.forest)} warm=${JSON.stringify(toneContracts.profiles.warm)}`)
+    t('the reiki bed passes through its 777 Hz low-pass', () => {
+      assert(toneContracts.reiki, 'reiki built with no tone stage at all')
+      eq(toneContracts.reiki.type, 'lowpass', 'the tone stage is not a low-pass')
+      eq(toneContracts.reiki.freq, 777, 'the tone stage is not at 777 Hz')
+      eq(toneContracts.warm, null, 'a bed with no tone stage kept a stale one')
+    })
+    t('Forest Stillness and Warming Pad render measurably different spectra', () => {
+      assert(
+        toneContracts.dist >= 0.12,
+        `profile distance ${toneContracts.dist.toFixed(3)} < 0.12 - the two beds are ` +
+        `drifting back together (they measured 0.058 before the retune, ` +
+        `0.19-0.24 is the distance between distinct beds): ` +
+        JSON.stringify(toneContracts.profiles)
+      )
+    })
+
     // ---- the footer fader is the voice, and only the voice ----------------
     // Two reports, pulling in opposite directions, and they narrow the design
     // rather than contradict it:
