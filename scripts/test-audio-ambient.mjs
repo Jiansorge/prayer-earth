@@ -45,9 +45,22 @@ const snap = (page) =>
     }
   })
 
-// stop() schedules teardown 900ms after the fast fade; waiting past it turns
-// "the engine says stopped" into "the graph is actually gone".
-const waitGone = (page) => settle(page, 1300)
+// stop() schedules teardown 900ms after the fast fade; waiting for the graph
+// to actually go turns "the engine says stopped" into "the graph is gone".
+// Poll, don't settle: the fixed 1300ms wait is only 400ms past the timer, and
+// on 2026-12-20 a loaded 4-core CI runner starved that timer past the
+// snapshot (running=false, bus=true - "the preview outlived the sheet") on a
+// commit whose diff never touched this path. The poll waits for the state
+// itself with a budget a starved timer can still meet; the assertions after
+// it still fail the test if the state never arrives.
+const waitGone = (page) =>
+  page
+    .waitForFunction(
+      () => !window.__ambient.running && !window.__ambient.presetBus,
+      null,
+      { timeout: 9000 }
+    )
+    .catch(() => {})
 
 const openSheet = async (page) => {
   await page.evaluate(() => document.querySelector('.gear-btn')?.click())
@@ -63,7 +76,15 @@ const openSheet = async (page) => {
 }
 const closeSheet = async (page) => {
   await page.click('.sheet-close')
-  await settle(page, 450)
+  // Poll for the store to say closed (same starved-timer lesson as waitGone:
+  // a fixed 450ms settle can expire before React has even committed the close
+  // on a loaded runner, and every later assertion then reads stale state).
+  await page
+    .waitForFunction(() => window.__store.getState().settingsOpen === false, null, {
+      timeout: 9000
+    })
+    .catch(() => {})
+  await settle(page, 150)
 }
 
 begin()
@@ -433,11 +454,13 @@ try {
         JSON.stringify(Object.fromEntries(levels.map(([k, v]) => [k, +v.toFixed(4)]))))
     })
 
-    // ---- two reports, pinned where they were fixed ------------------------
-    // 1. "add a 777 Hz low-pass to tame [Reiki Drift]" (2026-12-20). The bed
-    //    gets a tone stage (_tone) that everything passes through before the
-    //    bus; the contract is the node itself, because what it removes is
-    //    honest-but-tiny (0.6% of the bed's energy sits above 777 Hz - see
+    // ---- four reports, pinned where they were fixed -----------------------
+    // 1. "add a 777 Hz low-pass to tame [Reiki Drift]" (2026-12-20), revised
+    //    2026-12-21: "can we make reiki drift a notch filter instead of low
+    //    pass?" The bed gets a tone stage (_tone) that everything passes
+    //    through before the bus; the contract is the node itself (type and
+    //    frequency), because what it removes is honest-but-tiny either way
+    //    (0.6% of the bed's energy sits above 777 Hz - see
     //    scripts/probe-bed-tone.mjs) and no level assertion could tell a real
     //    tone stage from a comment.
     // 2. "Forest Stillness and Warming Pad are too similar" (2026-12-20).
@@ -445,6 +468,14 @@ try {
     //    distinct beds sit at 0.19-0.24, so the retune had to move a number
     //    anyone can re-measure - otherwise "slightly airier" is a claim, not
     //    a fix, and the next small tweak could walk them back together.
+    // 3. "warming pad doesnt really sound like anything" (2026-12-21). The
+    //    loudness contract above (total RMS) cannot see this failure: it
+    //    counts Warm's 98-147 Hz fundamentals at full value even though a
+    //    phone speaker cannot reproduce them. The 700 Hz band share is the
+    //    audible-surface number (0.179 before the partials, 0.432 after).
+    // 4. "its kind of rumbly and maybe overpowering" (same report, Reiki).
+    //    The 120 Hz band share is the rumble number (0.762 before the
+    //    two-pad voicing, 0.650 after).
     const toneContracts = await page.evaluate(async () => {
       const { AmbientEngine } = await import('/src/audio/ambience.js')
       let lcg = 42
@@ -489,11 +520,16 @@ try {
         const reikiTone = build('reiki').e.presetTone
         const warmTone = build('warm').e.presetTone
         const profiles = {}
-        for (const id of ['forest', 'warm']) {
+        for (const id of ['forest', 'warm', 'reiki']) {
           const plain = await render(id, null)
           const b = {}
           for (const freq of [120, 300, 700, 1600]) {
-            b[freq] = (await render(id, { type: 'bandpass', freq })) / plain
+            // Q=1, matching scripts/probe-bed-tone.mjs: the thresholds below
+            // were calibrated against the probe's numbers, and at the render
+            // helper's 0.707 default every share inflates (reiki's 120 Hz
+            // share read 0.746 instead of 0.650) and the contracts pin the
+            // wrong metric.
+            b[freq] = (await render(id, { type: 'bandpass', freq, q: 1 })) / plain
           }
           profiles[id] = b
         }
@@ -515,11 +551,30 @@ try {
     note(`tone: reiki=${JSON.stringify(toneContracts.reiki)} warm=${JSON.stringify(toneContracts.warm)}`)
     note(`forest-vs-warm distance=${toneContracts.dist.toFixed(3)} ` +
       `forest=${JSON.stringify(toneContracts.profiles.forest)} warm=${JSON.stringify(toneContracts.profiles.warm)}`)
-    t('the reiki bed passes through its 777 Hz low-pass', () => {
+    t('the reiki bed passes through its 777 Hz notch', () => {
       assert(toneContracts.reiki, 'reiki built with no tone stage at all')
-      eq(toneContracts.reiki.type, 'lowpass', 'the tone stage is not a low-pass')
+      eq(toneContracts.reiki.type, 'notch', 'the tone stage is not a notch')
       eq(toneContracts.reiki.freq, 777, 'the tone stage is not at 777 Hz')
       eq(toneContracts.warm, null, 'a bed with no tone stage kept a stale one')
+    })
+    t('warming pad carries a surface a small speaker can play', () => {
+      const share = toneContracts.profiles.warm[700]
+      assert(
+        share >= 0.30,
+        `warm 700 Hz band share ${share.toFixed(3)} < 0.30 - on a small speaker ` +
+        `(which cannot reproduce its 98-147 Hz fundamentals) the bed is back to ` +
+        `near-silence (it measured 0.179 before the partials, 0.432 after): ` +
+        JSON.stringify(toneContracts.profiles.warm)
+      )
+    })
+    t('reiki drift no longer sits on its sub', () => {
+      const share = toneContracts.profiles.reiki[120]
+      assert(
+        share <= 0.72,
+        `reiki 120 Hz band share ${share.toFixed(3)} > 0.72 - the rumble is back ` +
+        `(it measured 0.762 before the two-pad voicing, 0.650 after): ` +
+        JSON.stringify(toneContracts.profiles.reiki)
+      )
     })
     t('Forest Stillness and Warming Pad render measurably different spectra', () => {
       assert(

@@ -84,16 +84,22 @@ export const BED_HEADROOM = 7.5
 // is the air-to-pad BALANCE (Rain's effective air 0.069 -> 0.040, Ocean's
 // 0.061 -> 0.030) - which is the part that was complained about.
 //
-// Reiki's figure is from the 2026-11-27 rebuild (three voices instead of
-// five - see the builder) and is unchanged, so it stays the anchor the other
-// six scale against.
+// Reiki's figure was from the 2026-11-27 rebuild (three voices instead of
+// five - see the builder) and stayed the anchor the other six scale against
+// until 2026-12-21, when the de-rumble voicing (see the builder) dropped its
+// raw from 0.0740 to 0.0587 - the 392 Hz voice through the pad's 300 Hz
+// low-pass and the 777 Hz notch's skirt is worth less than the gain numbers
+// suggest. Trim 1 -> 1.22 puts it back on the rack (0.0716); the other six
+// were measured absolute, so they do not move.
 //
 // Forest was re-measured on 2026-12-20 when it and Warming Pad were pulled
 // apart (see the builders): stepping the pad back and leaning on the leaf
 // layer moved its raw to 0.0522, so its trim went 1.17 -> 1.37. Warm moved
 // too - its slower, deeper swell sits lower inside the 6 s measurement
 // window - so 0.83 -> 0.92 puts it back on the rack with headroom (the band
-// measured 1.147x at 0.83, too close to the 1.15x line to ship). Same rule
+// measured 1.147x at 0.83, too close to the 1.15x line to ship). On
+// 2026-12-21 Warm gained its octave partials (see the builder), ~6% more
+// raw, so 0.92 -> 0.86 lands it back on the rack. Same rule
 // as Ocean/Rain above: the builder sets the tone, the trim sets the level,
 // and the band test is what proves the two together.
 //
@@ -102,13 +108,13 @@ export const BED_HEADROOM = 7.5
 // silently re-unbalance the rack, and the values are testable without an
 // AudioContext - same pattern as BED_HEADROOM and ceilingCurve.
 export const PRESET_TRIM = {
-  reiki: 1,
+  reiki: 1.22,
   ocean: 0.67,
   temple: 1.4,
   rain: 1.04,
   forest: 1.37,
   space: 0.61,
-  warm: 0.92
+  warm: 0.86
 }
 
 export function bedTarget({ level, ambienceLevel, gate }) {
@@ -516,13 +522,31 @@ export class AmbientEngine {
       // phone speaker (which cannot reproduce the 130 Hz fundamental, so the
       // mid layer is load-bearing, not decoration).
       //
-      // Tone stage (2026-12-20): the whole bed now passes ONE 777 Hz low-pass
-      // before the bus, as requested ("add a 777 Hz low-pass to tame it").
-      // Measured honestly by scripts/probe-bed-tone.mjs: only 0.6% of this
-      // bed's energy already sits above 777 Hz, so the filter removes about
-      // 0.33 dB - it is a ceiling that guarantees the top can never creep in,
-      // not an audible tone change. The bed itself was rebuilt dark on
-      // 2026-11-27 and stays there.
+      // Tone stage (2026-12-20): the whole bed passes ONE filter before the
+      // bus. It began as a 777 Hz low-pass ("add a 777 Hz low-pass to tame
+      // it"); measured honestly that removed ~0.33 dB, because only 0.6% of
+      // this bed's energy sits above 777 Hz. On 2026-12-21 the reader asked
+      // for a notch at 777 Hz instead - a narrow cut at the presence region
+      // rather than a ceiling over everything above it - so the stage is a
+      // notch now, and the filter-type contract in test-audio-ambient pins
+      // that choice rather than letting a later cleanup flip it back.
+      //
+      // The same report ("kind of rumbly and maybe overpowering") named the
+      // other end, which no 777 Hz filter can reach: the probe measured the
+      // 120 Hz band at 0.762 of this bed's whole level. The first attempt
+      // here (2026-12-21) only rebalanced gains - pad down, air up - and the
+      // probe showed it moved the share to 0.752: air noise at these gains
+      // is ~2% of pad power, so shares are set by the pad notes themselves.
+      // What actually de-rumbles is voicing, measured in two steps: adding
+      // G4 (392 Hz) at equal gain only reached 0.725 (the 120 Hz bandpass
+      // skirt passes 196/261 Hz substantially), so the root leaves the main
+      // pad and carries its own quieter pad instead - C3 at 0.02 under a
+      // 220 Hz low-pass, ~5 dB under the G3-C4-G4 pad at 0.036. The root is
+      // still there on headphones; it no longer owns the bed. The pulse
+      // throb eases (depth 0.32 -> 0.24) and the air layer rises slightly
+      // (0.02 at 440 -> 0.024 at 480). One honest limit, recorded so nobody
+      // re-litigates it: a sine pad's low-pass barely shapes sines, so the
+      // de-rumble here is the voicing, not the filter number.
       //
       // The chord change moves the raw level too, but the rebuilt bed measures
       // 0.0714 against the rack's 0.0707 - within 1% of where the five-note
@@ -530,10 +554,11 @@ export class AmbientEngine {
       // band itself is re-proven on every run: test-audio-ambient renders all
       // seven through OfflineAudioContext and fails above 1.15x (1.012x here).
       reiki: (b, s) => {
-        const tb = this._tone(b, s, { freq: 777 })
+        const tb = this._tone(b, s, { type: 'notch', freq: 777, q: 1 })
         this.presetTone = tb
-        this._pad(tb, s, { notes: [130.81, 196.0, 261.63], gain: 0.04, filter: 250, breathe: 0.03, pulse: 0.12, pulseDepth: 0.32 })
-        this._air(tb, s, { gain: 0.02, filter: 'bandpass', freq: 440, q: 0.55, lfo: 0.035, depth: 150 })
+        this._pad(tb, s, { notes: [130.81], gain: 0.02, filter: 220, breathe: 0.03, pulse: 0.12, pulseDepth: 0.24 })
+        this._pad(tb, s, { notes: [196.0, 261.63, 392.0], gain: 0.036, filter: 300, breathe: 0.03, pulse: 0.12, pulseDepth: 0.24 })
+        this._air(tb, s, { gain: 0.024, filter: 'bandpass', freq: 480, q: 0.55, lfo: 0.035, depth: 150 })
       },
       // Ocean Hush — low pad under a slowly breathing band of surf noise, with
       // a slow tidal swell.
@@ -608,12 +633,39 @@ export class AmbientEngine {
       // instead of reaching up to G3; the pulse slows from 0.18 to 0.125 Hz
       // (8 s - the floor the 6 s loudness window allows, see the reiki note)
       // and runs deeper, so it swells like something large and near rather
-      // than tapping along; the breath steadies; and the air layer thins to a
-      // trace. Note that a sine pad has no harmonics, so its lowpass barely
-      // moves the sound - the darkness here IS the voicing, not the filter.
+      // than tapping along; the breath steadies. Note that a sine pad has no
+      // harmonics, so its lowpass barely moves the sound - the darkness here
+      // IS the voicing, not the filter.
+      //
+      // 2026-12-21, the reader's report: "warming pad doesnt really sound
+      // like anything". The probe explains it exactly: at 0.951 of its level
+      // in the 120 Hz band, this bed's audible content on a phone or laptop
+      // speaker (which cannot reproduce 98-147 Hz) was the trace air layer
+      // thinned to 0.012 on 2026-12-20 - the pull-apart removed the one part
+      // of the bed a small speaker can play. The pad stays where it is (it
+      // is the bed, on headphones); what a small speaker needs is the same
+      // chord two octaves up, where it can actually reproduce it. So a quiet
+      // sine partial pad carries G4-Bb4-D4 (the pad notes doubled twice),
+      // breathing and pulsing with the main pad, and the air layer returns
+      // at 0.04 centred 640 Hz. Two measured attempts, for the record:
+      // restoring the air layer alone moved the probe's 700 Hz band share
+      // 0.179 -> 0.181 (band-passed noise at these gains is ~2% of pad
+      // power), and partials one octave up (196-294 Hz) worked audibly but
+      // pulled this bed's coarse profile onto Forest's (distance 0.184 ->
+      // 0.096, under the 0.12 contract) because both beds then live in the
+      // 300 Hz band. Two octaves up puts Warm's audible surface in the
+      // 700 Hz band instead, where Forest's leaves are not - audibility and
+      // distance stop being the same knob. Partials, not noise, are the
+      // audible surface; their placement is the separation.
+      // The loudness rack only ever measured total RMS, which counts the
+      // inaudible sub at full value - test-audio-ambient now also pins this
+      // bed's band shares so the next "thinning" cannot re-silence it. The
+      // partials add ~6% raw level, so the trim steps 0.92 -> 0.86 to land
+      // back on the rack (re-proven by the band test every run).
       warm: (b, s) => {
-        this._pad(b, s, { notes: [98.0, 116.54, 146.83], gain: 0.045, filter: 460, breathe: 0.04, pulse: 0.125, pulseDepth: 0.45 })
-        this._air(b, s, { gain: 0.012, filter: 'bandpass', freq: 460, q: 0.5, lfo: 0.05, depth: 120 })
+        this._pad(b, s, { notes: [98.0, 116.54, 146.83], gain: 0.042, filter: 460, breathe: 0.04, pulse: 0.125, pulseDepth: 0.45 })
+        this._pad(b, s, { notes: [392.0, 466.16, 587.33], gain: 0.024, filter: 1400, breathe: 0.04, pulse: 0.125, pulseDepth: 0.45 })
+        this._air(b, s, { gain: 0.04, filter: 'bandpass', freq: 640, q: 0.7, lfo: 0.05, depth: 150 })
       }
     }
   }
