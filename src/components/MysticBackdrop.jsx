@@ -22,7 +22,10 @@ const nebula = Array.from({ length: 7 }, (_, i) => ({
   y: 0.1 + rnd() * 0.7,
   r: 0.24 + rnd() * 0.34,
   hue: NEBULA_HUES[i % NEBULA_HUES.length],
-  alpha: 0.08 + rnd() * 0.1,
+  // 2026-12-21: the old 0.08-0.18 alphas made every layer read as haze.
+  // Raised to 0.16-0.32 so the nebulae have edges without losing the
+  // dreamy feel (the aurora veils below stay translucent over them).
+  alpha: 0.16 + rnd() * 0.16,
   drift: 0.005 + rnd() * 0.012,
   ph: rnd() * Math.PI * 2
 }))
@@ -49,6 +52,11 @@ const gold = Array.from({ length: 5 }, () => ({
   r: 0.16 + rnd2() * 0.2,
   ph: rnd2() * Math.PI * 2
 }))
+// 2026-12-21: a focal object. The old single orb was 0.055h and very soft,
+// so this theme read as a flat wash next to Space's shaded planets and
+// ring. Mystic keeps its own voice - a violet-lit moon over aurora veils,
+// no ring - but now has a bright, structured centre of attention.
+const moon = { x: 0.78, y: 0.3, r: 0.085 }
 
 function drawMystic(ctx, dpr, t, reduced, size) {
   const { w, h } = size
@@ -67,7 +75,7 @@ function drawMystic(ctx, dpr, t, reduced, size) {
 
   const haze = ctx.createLinearGradient(0, h * 0.4, 0, h)
   haze.addColorStop(0, 'rgba(150,120,255,0)')
-  haze.addColorStop(1, 'rgba(150,120,255,0.16)')
+  haze.addColorStop(1, 'rgba(150,120,255,0.23)')
   ctx.fillStyle = haze
   ctx.fillRect(0, h * 0.4, w, h * 0.6)
 
@@ -91,7 +99,7 @@ function drawMystic(ctx, dpr, t, reduced, size) {
   }
   // a soft golden low-glow at the bottom for warmth beneath the deep space
   const lowGlow = ctx.createRadialGradient(w * 0.5, h * 1.05, 0, w * 0.5, h * 1.05, h * 0.7)
-  lowGlow.addColorStop(0, 'rgba(255,200,130,0.14)')
+  lowGlow.addColorStop(0, 'rgba(255,200,130,0.22)')
   lowGlow.addColorStop(1, 'rgba(0,0,0,0)')
   ctx.fillStyle = lowGlow
   ctx.fillRect(0, 0, w, h)
@@ -107,7 +115,7 @@ function drawMystic(ctx, dpr, t, reduced, size) {
     }
     ctx.lineTo(w + 10, h)
     ctx.closePath()
-    ctx.fillStyle = v.color.replace('ALPHA', '0.14')
+    ctx.fillStyle = v.color.replace('ALPHA', '0.2')
     ctx.fill()
   }
   ctx.globalCompositeOperation = 'source-over'
@@ -120,6 +128,32 @@ function drawMystic(ctx, dpr, t, reduced, size) {
     ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2)
     ctx.fill()
   }
+
+  // The focal moon: a bright edge and a shaded limb give the eye something
+  // to land on, and its halo picks up both the violet nebulae and the warm
+  // horizon. Screen for the halo, source-over for the solid body.
+  const mx = moon.x * w
+  const my = moon.y * h
+  const mr = moon.r * Math.min(w, h)
+  ctx.globalCompositeOperation = 'screen'
+  const halo = ctx.createRadialGradient(mx, my, mr * 0.5, mx, my, mr * 4)
+  halo.addColorStop(0, 'rgba(190,160,255,0.55)')
+  halo.addColorStop(0.4, 'rgba(255,205,140,0.18)')
+  halo.addColorStop(1, 'rgba(0,0,0,0)')
+  ctx.fillStyle = halo
+  ctx.fillRect(0, 0, w, h)
+  ctx.globalCompositeOperation = 'source-over'
+  const body = ctx.createRadialGradient(mx - mr * 0.35, my - mr * 0.35, mr * 0.1, mx, my, mr)
+  body.addColorStop(0, '#fff6e6')
+  body.addColorStop(0.45, '#cdb6ff')
+  body.addColorStop(1, '#2b1c55')
+  ctx.fillStyle = body
+  ctx.beginPath()
+  ctx.arc(mx, my, mr, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(255,220,160,0.35)'
+  ctx.lineWidth = 1.2
+  ctx.stroke()
 
   // soft floating golden glows
   ctx.globalCompositeOperation = 'screen'

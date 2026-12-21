@@ -645,7 +645,8 @@ export class AmbientEngine {
       // of the bed a small speaker can play. The pad stays where it is (it
       // is the bed, on headphones); what a small speaker needs is the same
       // chord two octaves up, where it can actually reproduce it. So a quiet
-      // sine partial pad carries G4-Bb4-D4 (the pad notes doubled twice),
+      // sine partial pad carries the chord doubled twice (F4-Ab4-C5 after
+      // the 2026-12-21 transpose),
       // breathing and pulsing with the main pad, and the air layer returns
       // at 0.04 centred 640 Hz. Two measured attempts, for the record:
       // restoring the air layer alone moved the probe's 700 Hz band share
@@ -662,9 +663,16 @@ export class AmbientEngine {
       // bed's band shares so the next "thinning" cannot re-silence it. The
       // partials add ~6% raw level, so the trim steps 0.92 -> 0.86 to land
       // back on the rack (re-proven by the band test every run).
+      //
+      // 2026-12-21, "lets lower pitch of warming pad": the whole chord is
+      // transposed down two semitones (x 0.8909) - G2-Bb2-D3 -> F2-Ab2-C3
+      // and its doubled partials with it. Low enough to read as a drop,
+      // still above the 49 Hz that would vanish on a phone speaker. The
+      // air layer is noise (no pitch) and stays at 640 Hz, so the audible
+      // surface does not go dark with the chord.
       warm: (b, s) => {
-        this._pad(b, s, { notes: [98.0, 116.54, 146.83], gain: 0.042, filter: 460, breathe: 0.04, pulse: 0.125, pulseDepth: 0.45 })
-        this._pad(b, s, { notes: [392.0, 466.16, 587.33], gain: 0.024, filter: 1400, breathe: 0.04, pulse: 0.125, pulseDepth: 0.45 })
+        this._pad(b, s, { notes: [87.31, 103.83, 130.81], gain: 0.042, filter: 460, breathe: 0.04, pulse: 0.125, pulseDepth: 0.45 })
+        this._pad(b, s, { notes: [349.23, 415.3, 523.25], gain: 0.024, filter: 1400, breathe: 0.04, pulse: 0.125, pulseDepth: 0.45 })
         this._air(b, s, { gain: 0.04, filter: 'bandpass', freq: 640, q: 0.7, lfo: 0.05, depth: 150 })
       }
     }

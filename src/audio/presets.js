@@ -1,13 +1,20 @@
 // Shared list of selectable ambient beds. Kept in its own module so both the
 // store (which validates the persisted value) and the audio engine (which
-// builds it) can import it without a cycle.
+// builds it) can import it without a cycle. This is also the order both
+// pickers render (SoundControls maps it directly), so reorder here changes
+// every menu at once.
+//
+// 2026-12-21, requested order: the four "somewhere" beds first (temple,
+// space, ocean, forest), Night Rain next, then the two personal beds
+// (Reiki Drift, Warming Pad) last. Temple stays the default bed for a new
+// user and is now the first chip, which matches that story.
 export const AMBIENT_PRESETS = [
-  'reiki',
-  'ocean',
   'temple',
-  'rain',
-  'forest',
   'space',
+  'ocean',
+  'forest',
+  'rain',
+  'reiki',
   'warm'
 ]
 

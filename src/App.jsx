@@ -358,7 +358,7 @@ export default function App() {
   return (
     <>
     <a href="#main" className="skip-link">{t('a11y.skip')}</a>
-    <div className="app" data-scene={view === 'home' && theme === 'nature' ? scene : undefined} data-theme={theme}>
+    <div className="app" data-view={view} data-scene={view === 'home' && theme === 'nature' ? scene : undefined} data-theme={theme}>
       <div className="sky" />
       {view === 'home' && (
         <Suspense fallback={null}>

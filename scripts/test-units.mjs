@@ -2079,6 +2079,86 @@ const stripComments = (text) =>
     goldWash || 'the .chip.on / .voice-chip.on / .nav-play.on override not found'
   )
 
+  // --- 2026-12-21 review: contrast, menus, mini panel, theme art -------------
+  // Each of these was a report from the staging walkthrough. They pin the
+  // measured/source fact rather than the intention, so a later "cleanup"
+  // cannot quietly walk any of them back.
+  {
+    const presetsSrc = readFileSync(path.join(ROOT, 'src/audio/presets.js'), 'utf8')
+    const order = /AMBIENT_PRESETS = \[([^\]]+)\]/.exec(presetsSrc)
+    const ids = order ? [...order[1].matchAll(/'(\w+)'/g)].map((m) => m[1]) : []
+    check(
+      'ambient menus list the requested order',
+      ids.join(',') === 'temple,space,ocean,forest,rain,reiki,warm',
+      ids.join(',') || 'AMBIENT_PRESETS array not found'
+    )
+    // WebKit applies -webkit-text-fill-color over `color`. The Dec 19 iPad
+    // report ("white on bright yellow") pinned `color` only, so pin the
+    // WebKit property too - otherwise the same report can come back.
+    check(
+      'the current prayer, nav tab and play button pin WebKit ink',
+      [
+        /\.chooser \.chip\.on \{[^}]*-webkit-text-fill-color:\s*#0d2214/,
+        /\.nav button\.active \{[^}]*-webkit-text-fill-color:\s*#0d2214/,
+        /\.ctrl-btn \{[^}]*-webkit-text-fill-color:\s*#0d2214/,
+        /\.chip\.on,[^{]*\{[^}]*-webkit-text-fill-color:\s*#0d2214\s*!important/
+      ].every((re) => re.test(pickStyles)) &&
+        /data-view=\{view\}/.test(readFileSync(path.join(ROOT, 'src/App.jsx'), 'utf8')),
+      'both colour properties must be dark on the gold controls'
+    )
+    check(
+      'the earth view pause button is dark against the gold globe',
+      /\.app\[data-view='earth'\] \.nav-play\.on \{[^}]*#12301f, #07150f[^}]*var\(--gold-soft\)/.test(pickStyles),
+      'a gold pill on the globe halo disappears; the playing state needs a dark disc'
+    )
+    const voiceRule = ((pickStyles.match(/\.voice-chip\.on \{[^}]*\}/) || [''])[0]).replace(/\s+/g, ' ')
+    const goldWashSelector = (/\.chip\.on,([^{]*)\{/.exec(pickStyles) || ['', ''])[1]
+    check(
+      'the selected voice matches the ambient chip, not the gold wash',
+      /rgba\(232, 196, 122, 0\.16\)/.test(voiceRule) &&
+        /rgba\(232, 196, 122, 0\.55\)/.test(voiceRule) &&
+        /var\(--gold-soft\)/.test(voiceRule) &&
+        /font-weight:\s*600/.test(voiceRule) &&
+        !/\.voice-chip\.on/.test(goldWashSelector),
+      voiceRule || '.voice-chip.on rule not found'
+    )
+    check(
+      'the mini settings panel has its own gold top rule',
+      /\.prayer-tune \{[^}]*border-top-color:\s*rgba\(232, 196, 122, 0\.45\)/.test(pickStyles),
+      'the panel needs a visible edge in dim light'
+    )
+    check(
+      'dawn-scene supporting copy is dark on the light blue sky',
+      /\.app\[data-scene='dawn'\] \.subtitle,[\s\S]{0,300}?color:\s*rgba\(36, 46, 84, 0\.94\)[\s\S]{0,120}?-webkit-text-fill-color:\s*rgba\(36, 46, 84, 0\.94\)/.test(pickStyles),
+      'a text-shadow alone left white-on-light-blue on home'
+    )
+    const oceanSrc = readFileSync(path.join(ROOT, 'src/components/OceanBackdrop.jsx'), 'utf8')
+    check(
+      'ocean fish travel right-to-left, the way they face',
+      /f\.x - t \* f\.v/.test(oceanSrc) &&
+        /\(\(f\.x - t \* f\.v\) % 1\.2\) \+ 1\.2\) % 1\.2/.test(oceanSrc) &&
+        !/f\.x \+ t \* f\.v/.test(oceanSrc),
+      'the tail is on the right, so + t*v made them swim backwards'
+    )
+    const mysticSrc = readFileSync(path.join(ROOT, 'src/components/MysticBackdrop.jsx'), 'utf8')
+    check(
+      'mystic backdrop has a focal moon, not just low-alpha haze',
+      /const moon = \{ x: 0\.78, y: 0\.3, r: 0\.085 \}/.test(mysticSrc) &&
+        /createRadialGradient\(mx, my/.test(mysticSrc) &&
+        /alpha: 0\.16 \+ rnd\(\) \* 0\.16/.test(mysticSrc),
+      'the old orb was 0.055h and every layer sat at 0.08-0.18 alpha'
+    )
+    const warmSrc = readFileSync(path.join(ROOT, 'src/audio/ambience.js'), 'utf8')
+    const warmBody = (/warm: \(b, s\) => \{([\s\S]*?)\n      \}/.exec(warmSrc) || ['', ''])[1]
+    const warmNotes = [...warmBody.matchAll(/notes: \[([^\]]+)\]/g)]
+      .flatMap((m) => m[1].split(',').map(Number))
+    check(
+      'warming pad was actually transposed down',
+      warmNotes.length === 6 && Math.max(...warmNotes) <= 523.25 && warmNotes[0] < 98,
+      JSON.stringify(warmNotes)
+    )
+  }
+
   // --- Reported fixes from the 2026-12-06 staging review -------------------
   // Each of these was a real field bug; the checks are derived from the source
   // so a revert fails loudly instead of shipping quietly.

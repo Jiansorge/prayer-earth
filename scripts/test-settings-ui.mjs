@@ -329,6 +329,21 @@ for (const width of [470, 520]) {
     if (back) throw new Error(`turning grain back on must drop the override, got "${back}"`)
   })
 
+  await t(`@${width}px ambient beds are listed in the requested order`, async () => {
+    await page.evaluate(() => {
+      if (!document.querySelector('.sheet-body')) document.querySelector('.gear-btn')?.click()
+      document.querySelector('.sheet-body .settings-back')?.click()
+    })
+    await page.waitForSelector('.ambient-chip', { timeout: COLD_READY_TIMEOUT })
+    const order = await page.evaluate(() =>
+      [...document.querySelectorAll('.ambient-chip')].map((el) => el.dataset.preset)
+    )
+    const want = ['temple', 'space', 'ocean', 'forest', 'rain', 'reiki', 'warm']
+    if (order.join(',') !== want.join(',')) {
+      throw new Error(`got ${order.join(',')}, wanted ${want.join(',')}`)
+    }
+  })
+
   await context.close()
 }
 

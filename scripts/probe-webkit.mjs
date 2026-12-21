@@ -208,9 +208,13 @@ if (s2.jobActive !== s1.jobActive) fail(`lifecycle: earth view changed jobActive
 // view !== 'prayer'), so the earth view is where it can be read - and where
 // the report says it went dead.
 const nav2 = await readNavPlay()
+// 2026-12-21: on Earth the playing button is deliberately a dark disc with
+// soft-gold ink (var(--gold-soft)), so it contrasts with the globe's gold
+// halo instead of blending into it. Off Earth it stays dark-ink-on-gold.
+const PALE_GOLD = 'rgb(243, 226, 176)'
 if (!nav2) fail('style: .nav-play not found on the earth view while playing')
-else if (nav2.color !== GOLD && nav2.fill !== GOLD)
-  fail(`style: navPlay ${JSON.stringify(nav2)} (expected ${GOLD})`)
+else if (nav2.color !== PALE_GOLD && nav2.fill !== PALE_GOLD)
+  fail(`style: navPlay ${JSON.stringify(nav2)} (expected ${PALE_GOLD} on earth)`)
 else ok(`style: navPlay "${nav2.cls}" color=${nav2.color} fill=${nav2.fill}`)
 
 // The reported dead control, exercised directly: the footer play button while

@@ -545,6 +545,10 @@ h3,
 
 .nav button.active {
   color: #0d2214;
+  /* WebKit lets -webkit-text-fill-color win over `color`. Without an
+     explicit dark value here the iPad could inherit a light fill from a
+     gradient-text ancestor and show white on the gold pill (Dec 19 report). */
+  -webkit-text-fill-color: #0d2214;
   background: linear-gradient(135deg, var(--gold-soft), var(--gold));
   box-shadow: 0 6px 22px rgba(232, 196, 122, 0.35);
 }
@@ -576,6 +580,18 @@ h3,
 
 .nav .nav-play.on {
   box-shadow: 0 0 20px rgba(223, 176, 92, 0.55);
+}
+/* Earth view: the globe's gold halo sits right behind the footer, so a gold
+   pill on that yellow wash disappears. On this view only, the playing
+   (pause) button becomes a dark disc with a gold hairline and gold-soft ink,
+   so it reads as a pressed control instead of blending into the backdrop.
+   !important beats the shared gold wash at the end of this file; the inset
+   ring keeps the button's 46px box (no border-induced layout shift). */
+.app[data-view='earth'] .nav-play.on {
+  background: linear-gradient(135deg, #12301f, #07150f) !important;
+  color: var(--gold-soft) !important;
+  -webkit-text-fill-color: var(--gold-soft) !important;
+  box-shadow: inset 0 0 0 1px rgba(232, 196, 122, 0.8), 0 0 18px rgba(8, 20, 12, 0.7);
 }
 
 .nav .nav-play.paused {
@@ -1035,6 +1051,9 @@ html[dir='rtl'] .chooser-arrow.right {
 
 .chooser .chip.on {
   color: #0d2214;
+  /* The current prayer's chip sat white-on-yellow on the iPad: Safari
+     applies -webkit-text-fill-color over `color`, so pin both. */
+  -webkit-text-fill-color: #0d2214;
   background: linear-gradient(135deg, var(--gold-soft), var(--gold));
   border-color: transparent;
   box-shadow: 0 6px 20px rgba(232, 196, 122, 0.3);
@@ -1539,6 +1558,7 @@ html[dir='rtl'] .prayer-edge.right {
   display: grid;
   place-items: center;
   color: #0d2214;
+  -webkit-text-fill-color: #0d2214;
   background: linear-gradient(135deg, var(--gold-soft), var(--gold));
   box-shadow: 0 8px 26px rgba(232, 196, 122, 0.4);
   transition: transform 0.3s var(--ease);
@@ -1665,7 +1685,11 @@ html[dir='rtl'] .prayer-edge.right {
   padding: 14px 16px;
   border-radius: 16px;
   background: rgba(9, 25, 16, 0.86);
+  /* In a dim room the panel's uniform white hairline did not read as a
+     separate settings surface. A soft-gold top rule (the same hue as the
+     selected chips) marks the edge without turning it into a divider. */
   border: 1px solid rgba(255, 255, 255, 0.1);
+  border-top-color: rgba(232, 196, 122, 0.45);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.4);
@@ -1701,10 +1725,16 @@ html[dir='rtl'] .prayer-edge.right {
   transition: border-color 0.2s var(--ease), color 0.2s var(--ease), background 0.2s var(--ease);
 }
 
+/* Selected voice used to be near-white ink on the solid gold wash (the
+   shared override below), which read as white-on-yellow in the mini panel.
+   It now uses the SAME treatment as the selected ambient bed: a translucent
+   gold tint over the dark panel with soft-gold, semibold ink - one selected
+   style for both pickers, and no bright fill behind the letters. */
 .voice-chip.on {
-  color: var(--ink);
-  border-color: var(--gold);
-  background: rgba(223, 176, 92, 0.16);
+  background: rgba(232, 196, 122, 0.16);
+  border-color: rgba(232, 196, 122, 0.55);
+  color: var(--gold-soft);
+  font-weight: 600;
 }
 
 .prayer-tune .switch {
@@ -4709,12 +4739,14 @@ html {
   transform: translateY(-1px);
 }
 
-/* active chips + nav-play get a golden gradient wash */
+/* Active prayer chips + nav-play get a golden gradient wash. The tune
+   sheet's voice chip is deliberately NOT here: it follows the ambient
+   chip's softer selected style instead (see .voice-chip.on above). */
 .chip.on,
-.voice-chip.on,
 .nav-play.on {
   background: linear-gradient(135deg, var(--gold-soft), var(--gold)) !important;
   color: #0d2214 !important;
+  -webkit-text-fill-color: #0d2214 !important;
 }
 
 /* gentle breathe on the repeat + tune toggles when on */
@@ -5117,11 +5149,20 @@ input[type='radio'] {
 /* dawn keeps the default light text; over its bright lower sky give it a soft
    dark scrim so the letters always separate from the sky. */
 .app[data-scene='dawn'] .page-title,
-.app[data-scene='dawn'] .home-hero h1,
+.app[data-scene='dawn'] .home-hero h1 {
+  text-shadow: 0 1px 6px rgba(6, 12, 30, 0.75), 0 2px 14px rgba(6, 12, 30, 0.5);
+}
+/* The nature theme's dawn scene keeps light text by design (its dark
+   sky-tops differ from the day/golden scenes), but the home sub-header sits
+   over the bright light-blue part of the sky. A text-shadow alone left
+   "Pick a path below..." white-on-light-blue; give the supporting copy the
+   same deep-blue ink the dawn THEME already uses. */
 .app[data-scene='dawn'] .subtitle,
 .app[data-scene='dawn'] .row h2,
 .app[data-scene='dawn'] .hint {
-  text-shadow: 0 1px 6px rgba(6, 12, 30, 0.75), 0 2px 14px rgba(6, 12, 30, 0.5);
+  color: rgba(36, 46, 84, 0.94);
+  -webkit-text-fill-color: rgba(36, 46, 84, 0.94);
+  text-shadow: 0 1px 6px rgba(6, 12, 30, 0.55), 0 2px 14px rgba(6, 12, 30, 0.35);
 }
 .app[data-scene='day'] .card,
 .app[data-scene='day'] .life-card,

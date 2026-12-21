@@ -122,7 +122,12 @@ function drawOcean(ctx, dpr, t, reduced, size) {
   // tiny fish silhouettes drifting through the middle water
   ctx.fillStyle = 'rgba(190,235,245,0.22)'
   for (const f of fish) {
-    const fx = ((f.x + t * f.v) % 1.2 - 0.1) * w
+    // 2026-12-21: the tail is drawn on the RIGHT of the body, so these fish
+    // face left - but `+ t * f.v` moved them right, which is why they looked
+    // like they were swimming backwards. They now travel right-to-left, the
+    // way they face. JS `%` keeps a negative remainder, so wrap into
+    // [0, 1.2) before the -0.1 offscreen offset or they jump at the edge.
+    const fx = ((((f.x - t * f.v) % 1.2) + 1.2) % 1.2 - 0.1) * w
     const fy = f.y * h + Math.sin(t * 0.6 + f.ph) * 4
     const s = f.s * w * 0.006
     ctx.beginPath()
