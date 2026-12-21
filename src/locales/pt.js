@@ -211,6 +211,8 @@ export default {
   'profile.you': 'você',
   'settings.theme': 'Tema inicial',
   'settings.themeHint': 'O mundo por trás da sua tela inicial',
+  'settings.grain': 'Textura de fundo',
+  'settings.grainHint': 'Um grão de papel fino sobre a Terra. Desliga-o para um fundo totalmente liso.',
   'theme.mystic': 'Místico',
   'theme.nature': 'Natureza',
   'theme.space': 'Espaço',

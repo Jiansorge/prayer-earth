@@ -64,6 +64,8 @@ export default {
   'settings.languageLabel': 'Language',
   'settings.theme': 'Home theme',
   'settings.themeHint': 'The world behind your home screen',
+  'settings.grain': 'Background texture',
+  'settings.grainHint': 'A fine paper grain over the Earth. Turn it off for a perfectly smooth backdrop.',
   'theme.mystic': 'Mystical',
   'theme.nature': 'Nature',
   'theme.space': 'Space',

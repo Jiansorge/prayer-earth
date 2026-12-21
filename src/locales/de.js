@@ -276,6 +276,8 @@ export default {
   'profile.you': 'du',
   'settings.theme': 'Startbildschirm-Design',
   'settings.themeHint': 'Die Welt hinter deinem Startbildschirm',
+  'settings.grain': 'Hintergrundtextur',
+  'settings.grainHint': 'Ein feines Papierkorn über der Erde. Schalte es aus für einen völlig glatten Hintergrund.',
   'theme.mystic': 'Mystisch',
   'theme.nature': 'Natur',
   'theme.space': 'Weltraum',

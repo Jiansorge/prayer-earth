@@ -280,6 +280,8 @@ export default {
   'profile.you': 'आप',
   'settings.theme': 'होम थीम',
   'settings.themeHint': 'आपकी होम स्क्रीन के पीछे की दुनिया',
+  'settings.grain': 'पृष्ठबनावट',
+  'settings.grainHint': 'पृथ्वी पर एक बारीक कागज़ी दानेदारता। पूरी तरह चिकनी पृष्ठभूमि के लिए इसे बंद करें।',
   'theme.mystic': 'रहस्यमय',
   'theme.nature': 'प्रकृति',
   'theme.space': 'अंतरिक्ष',

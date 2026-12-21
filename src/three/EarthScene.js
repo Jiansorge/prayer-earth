@@ -39,6 +39,7 @@ const FRAG = /* glsl */ `
   uniform float uTier;
   uniform sampler2D uMaskTex;
   uniform float uSurge;
+  uniform float uGrain;
   varying vec3 vNormal;
   varying vec3 vPos;
 
@@ -144,9 +145,12 @@ const FRAG = /* glsl */ `
     // The shimmer added visual noise behind the prayer card. A clean surface
     // with the static grain (grainFbm, defined at shader scope) reads better
     // for legibility: texture without motion.
+    // The grain itself is gated on uGrain (the settings texture toggle): the
+    // static globe's CSS overlay answers the same switch, and "texture off"
+    // has to mean off on both paths rather than only the one you can see.
     float tex = grainFbm(uv * 120.0 + vec2(17.3, 43.9)) * 0.5;
-    col += landMask * vec3(0.02, 0.03, 0.03) * (tex - 0.5) * 0.08;
-    col += (1.0 - landMask) * vec3(0.015, 0.025, 0.04) * (tex - 0.5) * 0.04;
+    col += landMask * vec3(0.02, 0.03, 0.03) * (tex - 0.5) * 0.08 * uGrain;
+    col += (1.0 - landMask) * vec3(0.015, 0.025, 0.04) * (tex - 0.5) * 0.04 * uGrain;
 
     // soft limb fade so the globe's edge always reads as a clean curve
     float limb = smoothstep(-0.08, 0.6, dot(n, vec3(0.0, 0.0, 1.0)));
@@ -858,7 +862,10 @@ if (this._readyTimer) clearTimeout(this._readyTimer)
         uDayTex: { value: dayTex },
         uMaskTex: { value: this.maskTex },
         uSurge: { value: 0 },
-        uTier: { value: 0 }
+        uTier: { value: 0 },
+        // Built from the last setGrain call when the material (re)builds, so
+        // a texture-off reader never gets a one-frame grain flash on restore.
+        uGrain: { value: this.grainOn === false ? 0 : 1 }
       }
     })
     this.earth = new THREE.Mesh(geo, this.earthMat)
@@ -2343,6 +2350,16 @@ this.autoRotate = !this.reducedMotion
     // but the map itself should still feel alive: lift + soften the curve so
     // the Earth is never near-black and only ever brightens as prayers grow.
     this.glow = 0.2 + 0.8 * Math.pow(Math.max(0, Math.min(1, v)), 0.5)
+  }
+
+  // The settings texture toggle (store.grain -> App.jsx -> here). Only the
+  // full-earth material carries uGrain - the backdrop silhouette never had
+  // surface grain - so the uniform check makes this a no-op there instead of
+  // a crash, and grainOn remembers the choice until a material exists.
+  setGrain(on) {
+    this.grainOn = !!on
+    const u = this.earthMat && this.earthMat.uniforms && this.earthMat.uniforms.uGrain
+    if (u) u.value = this.grainOn ? 1 : 0
   }
 
   // How alive the world is: cumulative prayers climb a logarithmic ladder that

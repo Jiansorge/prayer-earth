@@ -50,8 +50,17 @@ try {
     })
     await settle(page, 2500)
     const after = await readLive(page)
-    const keptWin = retained(after.byType, base.byType)
-    const keptCvs = retained(after.canvasByType, base.canvasByType)
+    // Retention is measured against `idle`, not `base`: base is taken the
+    // moment bootPage resolves, and home components that finish mounting in
+    // the seconds after (keyboard, backdrop visibility hooks) register their
+    // listeners between base and after - which then read as listeners that
+    // "survived the Earth visit" (visibilitychange/keydown/resize, seen
+    // locally 2026-12-21 twice in a row; CI's faster boot masked it). idle
+    // is taken on the same settled Home, four seconds in and still before
+    // the Earth visit, so a listener the visit actually leaks is still
+    // caught - only the boot race is removed.
+    const keptWin = retained(after.byType, idle.byType)
+    const keptCvs = retained(after.canvasByType, idle.canvasByType)
     note(`reduced motion: retained win=${keptWin.length ? keptWin.join(' ') : 'none'} cvs=${keptCvs.length ? keptCvs.join(' ') : 'none'}`)
 
     t('reduced motion: no listener survives an Earth visit', () => {
@@ -96,7 +105,12 @@ try {
     await page.evaluate(() => {
       location.hash = '#/earth'
     })
-    await page.waitForSelector('.earth-canvas canvas', { timeout: 20000 })
+    // 60s, not 20s: on 2026-12-20 a loaded 4-core CI runner missed the 20s
+    // budget for the lazily built earth chunk and failed this job on a commit
+    // that touched no earth code (the rerun passed unchanged). The canvas
+    // either appears or the feature is broken; the budget should not be the
+    // thing being tested.
+    await page.waitForSelector('.earth-canvas canvas', { timeout: 60000 })
     await settle(page, 3000)
     const base = await readLive(page)
     note(`visibility: on earth rafArmed=${base.rafArmed}`)

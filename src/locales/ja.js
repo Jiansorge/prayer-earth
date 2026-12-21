@@ -213,6 +213,8 @@ export default {
   'profile.namePlaceholder': '聖なる名前', 'profile.avatar': 'アバター', 'profile.color': 'あなたの光', 'profile.you': 'あなた',
   'settings.theme': 'ホームテーマ',
   'settings.themeHint': 'ホーム画面の背後にある世界',
+  'settings.grain': '背景のテクスチャ',
+  'settings.grainHint': '地球にかかる細かな紙の粒子。滑らかな背景にしたいときはオフにしてください。',
   'theme.mystic': '神秘',
   'theme.nature': '自然',
   'theme.space': '宇宙',

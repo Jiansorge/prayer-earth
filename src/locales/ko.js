@@ -213,6 +213,8 @@ export default {
   'profile.namePlaceholder': '거룩한 이름', 'profile.avatar': '아바타', 'profile.color': '당신의 빛', 'profile.you': '당신',
   'settings.theme': '홈 테마',
   'settings.themeHint': '홈 화면 뒤의 세계',
+  'settings.grain': '배경 질감',
+  'settings.grainHint': '지구 위에 더해지는 미세한 종이 입자. 매끈한 배경으로 만들려면 끄세요.',
   'theme.mystic': '신비',
   'theme.nature': '자연',
   'theme.space': '우주',

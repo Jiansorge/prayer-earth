@@ -276,6 +276,8 @@ export default {
   'profile.you': 'vous',
   'settings.theme': 'Thème de l’accueil',
   'settings.themeHint': 'Le monde derrière votre écran d’accueil',
+  'settings.grain': 'Texture de fond',
+  'settings.grainHint': 'Un grain de papier fin au-dessus de la Terre. Désactivez-le pour un fond parfaitement lisse.',
   'theme.mystic': 'Mystique',
   'theme.nature': 'Nature',
   'theme.space': 'Espace',

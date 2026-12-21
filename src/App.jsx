@@ -95,6 +95,18 @@ export default function App() {
     document.documentElement.lang = locale
   }, [locale])
 
+  // The grain toggle's only job: turn the store choice into the one CSS var
+  // the static globe reads. "On" is deliberately no override at all, so the
+  // stylesheet keeps its own tunable default (test-units pins
+  // var(--efg-texture-opacity) staying in the rule) and a future retune of
+  // the default is not frozen by an inline value.
+  const grain = useStore((s) => s.grain)
+  useEffect(() => {
+    const s = document.documentElement.style
+    if (grain) s.removeProperty('--efg-texture-opacity')
+    else s.setProperty('--efg-texture-opacity', '0')
+  }, [grain])
+
   // While any region scrolls, a root class lets the stylesheet drop the
   // backdrop blurs on the layers that move through it. Android re-runs a
   // backdrop-filter every frame painted pixels shift behind it, so each swipe

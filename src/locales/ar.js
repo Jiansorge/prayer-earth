@@ -213,6 +213,8 @@ export default {
   'profile.you': 'أنت',
   'settings.theme': 'سمة الرئيسية',
   'settings.themeHint': 'العالم خلف شاشتك الرئيسية',
+  'settings.grain': 'نسيج الخلفية',
+  'settings.grainHint': 'حبيبات ورقية دقيقة فوق الأرض. أطفئها للحصول على خلفية ناعمة تمامًا.',
   'theme.mystic': 'روحاني',
   'theme.nature': 'طبيعة',
   'theme.space': 'الفضاء',

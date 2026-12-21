@@ -20,6 +20,7 @@ export default function EarthPage() {
   const lights = useStore((s) => s.lights)
   const lightSpirits = useStore((s) => s.lightSpirits)
   const youLoc = useStore((s) => s.youLoc)
+  const grain = useStore((s) => s.grain)
   const t = useT()
 
   useEffect(() => {
@@ -40,6 +41,7 @@ export default function EarthPage() {
       sceneRef.current = scene
       scene.setGlow(useStore.getState().getGlow())
       scene.setLights(useStore.getState().lights, useStore.getState().lightSpirits)
+      scene.setGrain(useStore.getState().grain)
     } catch {
       setWebglFail(true)
       setReady(true)
@@ -64,7 +66,8 @@ export default function EarthPage() {
     scene.setLights(lights, lightSpirits)
     scene.setMood(people, totalSeconds, useStore.getState().getPrayerCount())
     scene.setYouLoc(youLoc)
-  }, [glowPct, lights, lightSpirits, people, totalSeconds, youLoc])
+    scene.setGrain(grain)
+  }, [glowPct, lights, lightSpirits, people, totalSeconds, youLoc, grain])
 
   if (webglFail) {
     return (

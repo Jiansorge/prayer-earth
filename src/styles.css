@@ -1311,14 +1311,44 @@ html[dir='rtl'] .prayer-edge.right {
    closure — the reader had to infer the end from silence alone. This band
    fades the panel down a shade, which reads as the words resting rather
    than the screen having frozen. A subtle lotus icon gives gentle closure
-   without drawing attention to itself. */
+   without drawing attention to itself.
+
+   Polish pass (2026-12-20, "nicer"): the floor's gradient now holds the
+   top half lighter and concentrates the darkening towards the bottom, so
+   it settles instead of striping; and two hairlines fade in from the
+   edges to meet the mark (see ::before), which gives the close a deliberate
+   edge rather than letting the gradient just trail off. */
 .prayer-end-band {
-  height: 52px;
-  margin-top: 20px;
+  height: 56px;
+  margin-top: 24px;
   border-radius: 14px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(0, 0, 0, 0.32));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(0, 0, 0, 0.06) 42%, rgba(0, 0, 0, 0.34));
   pointer-events: none;
   position: relative;
+}
+/* The flanking rule: it fades in from both edges and stops short of the
+   centre, where the lotus sits, so the line never strikes through the mark.
+   Kept at 0.3 over --ink-faint: felt as an edge, not read as a divider. */
+.prayer-end-band::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(220px, 74%);
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--ink-faint) 24%,
+    var(--ink-faint) 38%,
+    transparent 38%,
+    transparent 62%,
+    var(--ink-faint) 62%,
+    var(--ink-faint) 76%,
+    transparent 100%
+  );
+  opacity: 0.3;
 }
 .prayer-end-band::after {
   content: '❀';

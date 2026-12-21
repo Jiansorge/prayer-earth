@@ -65,6 +65,8 @@ export default {
   'settings.languageLabel': 'སྐད་ཡིག།',
   'settings.theme': 'ཁྱིམ་གྱི་གཟིགས་སྟངས།',
   'settings.themeHint': 'ཁྱེད་ཀྱི་ཁྱིམ་ངོས་རྒྱབ་ཀྱི་འཛམ་གླིང་།',
+  'settings.grain': 'རྒྱབ་གཞིའི་སྤུས་ཀ',
+  'settings.grainHint': 'གནམ་སའི་སྟེང་དུ་ཤོག་བུའི་རིས་སྲབ་མོ་ཡོད། རྒྱབ་གཞི་ཧ་ཅང་བདེ་སྙོམས་བཟོ་དགོས་ན་འདི་སྒོ་རུ་བཀག་ཆོག',
   'theme.mystic': 'གསང་བའི་སྣང་བ།',
   'theme.nature': 'རང་བྱུང་།',
   'theme.space': 'བར་སྣང་།',

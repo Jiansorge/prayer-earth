@@ -213,6 +213,8 @@ export default {
   'profile.you': 'вы',
   'settings.theme': 'Тема главного экрана',
   'settings.themeHint': 'Мир за вашим главным экраном',
+  'settings.grain': 'Текстура фона',
+  'settings.grainHint': 'Мелкое бумажное зерно поверх Земли. Отключите его для совершенно гладкого фона.',
   'theme.mystic': 'Мистический',
   'theme.nature': 'Природа',
   'theme.space': 'Космос',

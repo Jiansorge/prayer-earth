@@ -1786,10 +1786,16 @@ const stripComments = (text) =>
   const stacked = (name) => {
     const body = new RegExp(`${name}: \\(b, s\\) => \\{([\\s\\S]*?)\\n      \\}`).exec(ambSrc)
     if (!body) return null
-    const pad = /_pad\(\w+, s, \{ notes: \[([^\]]+)\], gain: ([\d.]+)/.exec(body[1])
+    // Every _pad call in the builder, not just the first: reiki voices its
+    // root on a second, quieter pad (2026-12-21), and a first-match read
+    // would count only that sub pad and pass this check on a miscount.
+    const pads = [...body[1].matchAll(/_pad\(\w+, s, \{ notes: \[([^\]]+)\], gain: ([\d.]+)/g)]
     const air = /_air\(\w+, s, \{ gain: ([\d.]+)/.exec(body[1])
-    if (!pad || !air) return null
-    return pad[1].split(',').length * Number(pad[2]) + Number(air[1])
+    if (!pads.length || !air) return null
+    return (
+      pads.reduce((sum, pad) => sum + pad[1].split(',').length * Number(pad[2]), 0) +
+      Number(air[1])
+    )
   }
   const reikiStack = stacked('reiki')
   const oceanStack = stacked('ocean')
@@ -2141,6 +2147,21 @@ const stripComments = (text) =>
       ),
     'the mark must not be announced or clickable: the band itself must be aria-hidden'
   )
+  // The polish pass (2026-12-20, "nicer"): the floor gradient now holds its
+  // top half lighter, and two hairlines flank the mark so the close has an
+  // edge instead of trailing off. The mark's own rule and the checks above
+  // are untouched - this only pins the new rule, because a gradient on a
+  // pseudo-element is exactly the kind of thing a later "cleanup" deletes
+  // without anything on screen failing loudly.
+  const endBandBefore = (pickStyles.match(/\.prayer-end-band::before\s*\{[^}]*\}/) || [''])[0].replace(/\s+/g, ' ')
+  check(
+    'the end-of-prayer mark carries a flanking rule, not just a gradient',
+    /linear-gradient\(/.test(endBandBefore) &&
+      /opacity:\s*0\.3/.test(endBandBefore) &&
+      /transparent 38%/.test(endBandBefore) &&
+      /transparent 62%/.test(endBandBefore),
+    endBandBefore || '.prayer-end-band::before rule not found'
+  )
 
   // (5) The globe's animated surface twinkle was reported as noise behind the
   // prayer card; a static grain replaces it. The shader must not animate the
@@ -2181,6 +2202,47 @@ const stripComments = (text) =>
     'the grain opacity is a tunable variable, not a hard-coded number',
     /var\(--efg-texture-opacity/.test(pickStyles),
     'brightness must be adjustable without editing the rule'
+  )
+
+  // The grain became a preference (2026-12-20, "add a settings toggle"): the
+  // store owns the choice, App.jsx turns it into the root CSS-var override,
+  // and the WebGL surface reads the same choice through uGrain. Three places,
+  // one decision - pin all three, because each failure is silent: no store
+  // entry and the choice never persists, no App override and the stylesheet
+  // default ignores the toggle, no uGrain and "texture off" is only cosmetic
+  // on the live globe (nothing on screen would look different).
+  const appToggleSrc = readFileSync(path.join(ROOT, 'src/App.jsx'), 'utf8')
+  check(
+    'the grain toggle lives in the store: on by default, persisted, with a setter',
+    /grain:\s*true/.test(storeSrc) &&
+      /grain:\s*s\.grain,/.test(storeSrc) &&
+      /setGrain:\s*\(grain\)/.test(storeSrc) &&
+      /grain:\s*saved\.grain !== false/.test(storeSrc),
+    'default / partialize / setter / merge - drop one and the choice is lost'
+  )
+  check(
+    'the app turns the grain choice into the root CSS var',
+    /--efg-texture-opacity/.test(appToggleSrc) &&
+      /removeProperty\('--efg-texture-opacity'\)/.test(appToggleSrc) &&
+      /setProperty\('--efg-texture-opacity', '0'\)/.test(appToggleSrc),
+    'without the override the stylesheet default ignores the toggle'
+  )
+  check(
+    'the WebGL surface gates its grain on the same choice',
+    /uniform float uGrain;/.test(fragBody) &&
+      /\* 0\.08 \* uGrain/.test(fragBody) &&
+      /setGrain\(on\)/.test(globeShaderSrc) &&
+      /uGrain: \{ value: this\.grainOn === false \? 0 : 1 \}/.test(globeShaderSrc),
+    'the shader grain must answer the toggle too, or "off" is only cosmetic'
+  )
+  check(
+    'the earth view feeds the store choice into the scene',
+    /scene\.setGrain\(useStore\.getState\(\)\.grain\)/.test(
+      readFileSync(path.join(ROOT, 'src/pages/EarthPage.jsx'), 'utf8')
+    ) && /data-testid="look-grain-toggle"/.test(
+      readFileSync(path.join(ROOT, 'src/components/SettingsLook.jsx'), 'utf8')
+    ),
+    'a toggle nobody wires up is a dead control'
   )
 
   // (6) "background earth still looks low res and a bit too bright. lets keep

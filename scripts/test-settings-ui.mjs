@@ -290,6 +290,45 @@ for (const width of [470, 520]) {
     if (Math.abs(after - before) > 5) throw new Error(`scrolled to ${before}, reopened at ${after}`)
   })
 
+  await t(`@${width}px the background-texture toggle reaches the root CSS var`, async () => {
+    // The previous test ends with the sheet open on the main list (it
+    // reopened to restore scroll position), but be defensive: a stray panel
+    // or a closed sheet would otherwise fail with a confusing "not found".
+    await page.evaluate(() => {
+      if (!document.querySelector('.sheet-body')) document.querySelector('.gear-btn')?.click()
+      document.querySelector('.sheet-body .settings-back')?.click()
+    })
+    await page.waitForSelector('[data-testid="look-grain-toggle"]', { timeout: COLD_READY_TIMEOUT })
+    const on = await page.evaluate(() => {
+      const box = document.querySelector('[data-testid="look-grain-toggle"]')
+      return {
+        checked: box.checked,
+        inline: document.documentElement.style.getPropertyValue('--efg-texture-opacity').trim()
+      }
+    })
+    if (!on.checked) throw new Error('grain must start on (it is the shipped default)')
+    if (on.inline) throw new Error(`grain on must leave the stylesheet default alone, found inline "${on.inline}"`)
+    const off = await page.evaluate(() => {
+      const box = document.querySelector('[data-testid="look-grain-toggle"]')
+      box.scrollIntoView({ block: 'center' })
+      box.click()
+      return {
+        checked: box.checked,
+        inline: document.documentElement.style.getPropertyValue('--efg-texture-opacity').trim()
+      }
+    })
+    if (off.checked) throw new Error('the toggle did not switch off')
+    if (off.inline !== '0') throw new Error(`grain off must pin the var to 0, got "${off.inline}"`)
+    // Leave it as shipped: the next width gets a fresh context, but a suite
+    // that ends on a non-default preference is a trap for whoever extends it.
+    const back = await page.evaluate(() => {
+      const box = document.querySelector('[data-testid="look-grain-toggle"]')
+      box.click()
+      return document.documentElement.style.getPropertyValue('--efg-texture-opacity').trim()
+    })
+    if (back) throw new Error(`turning grain back on must drop the override, got "${back}"`)
+  })
+
   await context.close()
 }
 

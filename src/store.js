@@ -440,6 +440,10 @@ export const useStore = create(
       lastVolume: 0.5,
       locale: detectInitialLocale(),
       theme: 'space',
+      // The fine paper grain over the Earth (CSS overlay + the WebGL surface
+      // shader). On by default; settings turns it off per reader, and App.jsx
+      // turns this flag into the --efg-texture-opacity override.
+      grain: true,
 
       // collective all-time totals (from the server)
       prayerTotals: {},
@@ -569,6 +573,7 @@ export const useStore = create(
       setLocale: (locale) => set({ locale }),
       bumpLocaleReady: () => set((s) => ({ localeReady: s.localeReady + 1 })),
       setTheme: (theme) => set({ theme }),
+      setGrain: (grain) => set({ grain: !!grain }),
 
       // ---- sync ----
       setConnected: (connected) => set({ connected }),
@@ -872,7 +877,10 @@ version: 3,
       : current.ambientPreset,
           volume:
             saved.volume == null ? current.volume : Math.max(0, Math.min(1, Number(saved.volume) || 0)),
-          muted: !!saved.muted
+          muted: !!saved.muted,
+          // Anything but an explicit false means on: an install that predates
+          // the toggle has no key at all and must keep the default texture.
+          grain: saved.grain !== false
         }
       },
       partialize: (s) => ({
@@ -891,6 +899,7 @@ version: 3,
         lastVolume: s.lastVolume,
         locale: s.locale,
         theme: s.theme,
+        grain: s.grain,
         profile: s.profile,
         // Persisted, or consent would silently reset to "off" on every reload
         // and a user who chose to share would have to opt in again each time.

@@ -214,6 +214,8 @@ export default {
   'profile.you': '你',
   'settings.theme': '首页主题',
   'settings.themeHint': '首页背后的世界',
+  'settings.grain': '背景纹理',
+  'settings.grainHint': '覆盖在地球上的细密纸张颗粒。关闭后背景将完全平滑。',
   'theme.mystic': '神秘',
   'theme.nature': '自然',
   'theme.space': '太空',

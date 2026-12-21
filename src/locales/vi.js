@@ -64,6 +64,8 @@ export default {
   'settings.languageLabel': 'Ngôn ngữ',
   'settings.theme': 'Chủ đề trang chủ',
   'settings.themeHint': 'Thế giới phía sau màn hình trang chủ của bạn',
+  'settings.grain': 'Kết cấu nền',
+  'settings.grainHint': 'Hạt giấy mịn phủ trên quả Đất. Tắt đi để có nền hoàn toàn nhẵn.',
   'theme.mystic': 'Huyền bí',
   'theme.nature': 'Thiên nhiên',
   'theme.space': 'Vũ trụ',

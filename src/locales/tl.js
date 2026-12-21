@@ -64,6 +64,8 @@ export default {
   'settings.languageLabel': 'Wika',
   'settings.theme': 'Tema ng tahanan',
   'settings.themeHint': 'Ang mundo sa likod ng iyong home screen',
+  'settings.grain': 'Tekstura ng background',
+  'settings.grainHint': 'Pinong butas ng papel sa ibabaw ng Earth. I-off ito para sa ganap na makinis na background.',
   'theme.mystic': 'Mahiwaga',
   'theme.nature': 'Kalikasan',
   'theme.space': 'Kalawakan',
