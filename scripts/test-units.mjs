@@ -2071,12 +2071,12 @@ const stripComments = (text) =>
   )
   // The three that share the golden wash get it (and the dark ink) from one
   // override, and it has to stay !important or a component's own colour wins.
-  const goldWash = ((pickStyles.match(/\.chip\.on,[^{]*\{[^}]*\}/) || [''])[0]).replace(/\s+/g, ' ')
+  const goldWash = ((pickStyles.match(/\n\.chip\.on \{[^}]*\}/) || [''])[0]).replace(/\s+/g, ' ')
   check(
     'the shared gold wash overrides whatever the component asked for',
     /color:\s*#0d2214\s*!important/.test(goldWash) &&
       /var\(--gold-soft\),\s*var\(--gold\)\)\s*!important/.test(goldWash),
-    goldWash || 'the .chip.on / .voice-chip.on / .nav-play.on override not found'
+    goldWash || 'the .chip.on gold-wash override not found'
   )
 
   // --- 2026-12-21 review: contrast, menus, mini panel, theme art -------------
@@ -2093,39 +2093,60 @@ const stripComments = (text) =>
       ids.join(',') || 'AMBIENT_PRESETS array not found'
     )
     // WebKit applies -webkit-text-fill-color over `color`. The Dec 19 iPad
-    // report ("white on bright yellow") pinned `color` only, so pin the
-    // WebKit property too - otherwise the same report can come back.
+    // report pinned dark ink on gold controls; 2026-12-21 added the inverse
+    // regression: a dark fill on the .ctrl-btn BASE painted stop/repeat/tune
+    // dark-on-dark, because those variants only override `color`. Pin both
+    // directions, per variant, so neither report can come back.
     check(
-      'the current prayer, nav tab and play button pin WebKit ink',
+      'gold-backed controls pin dark WebKit ink on the right variants',
       [
         /\.chooser \.chip\.on \{[^}]*-webkit-text-fill-color:\s*#0d2214/,
         /\.nav button\.active \{[^}]*-webkit-text-fill-color:\s*#0d2214/,
-        /\.ctrl-btn \{[^}]*-webkit-text-fill-color:\s*#0d2214/,
-        /\.chip\.on,[^{]*\{[^}]*-webkit-text-fill-color:\s*#0d2214\s*!important/
-      ].every((re) => re.test(pickStyles)) &&
-        /data-view=\{view\}/.test(readFileSync(path.join(ROOT, 'src/App.jsx'), 'utf8')),
-      'both colour properties must be dark on the gold controls'
+        /\.ctrl-btn\.play \{[^}]*-webkit-text-fill-color:\s*#0d2214/,
+        /\.ctrl-btn\.repeat\.on \{[^}]*-webkit-text-fill-color:\s*#0d2214/,
+        /\.chip\.on \{[^}]*-webkit-text-fill-color:\s*#0d2214\s*!important/
+      ].every((re) => re.test(pickStyles)),
+      'colour and WebKit fill must both be dark on every gold-backed control'
     )
     check(
-      'the earth view pause button is dark against the gold globe',
-      /\.app\[data-view='earth'\] \.nav-play\.on \{[^}]*#12301f, #07150f[^}]*var\(--gold-soft\)/.test(pickStyles),
-      'a gold pill on the globe halo disappears; the playing state needs a dark disc'
+      'stop, repeat, tune and tune-on keep light WebKit ink',
+      [
+        /\.ctrl-btn\.stop \{[^}]*-webkit-text-fill-color:\s*var\(--ink\)/,
+        /\.ctrl-btn\.repeat \{[^}]*-webkit-text-fill-color:\s*var\(--ink-dim\)/,
+        /\.ctrl-btn\.tune \{[^}]*-webkit-text-fill-color:\s*var\(--ink-dim\)/,
+        /\.ctrl-btn\.tune\.on \{[^}]*-webkit-text-fill-color:\s*var\(--gold-soft\)/
+      ].every((re) => re.test(pickStyles)) &&
+        !/\.ctrl-btn \{[^}]*-webkit-text-fill-color/.test(pickStyles),
+      'a fill on the base rule overrides every variant colour in WebKit'
+    )
+    check(
+      'the nav play button has one dark theme in every view and state',
+      /\.nav \.nav-play \{[^}]*linear-gradient\(135deg, #12301f, #07150f\)[^}]*var\(--gold-soft\)/.test(pickStyles) &&
+        !/\.app\[data-view/.test(pickStyles) &&
+        !/\.nav-play\.on/.test(goldWash) &&
+        !/\.nav \.nav-play\.paused \{[^}]*(background|color):/.test(pickStyles) &&
+        !/data-view=\{view\}/.test(readFileSync(path.join(ROOT, 'src/App.jsx'), 'utf8')),
+      'gold on home, dark on earth, gold after stop and dark after pause are four readings of one button'
     )
     const voiceRule = ((pickStyles.match(/\.voice-chip\.on \{[^}]*\}/) || [''])[0]).replace(/\s+/g, ' ')
-    const goldWashSelector = (/\.chip\.on,([^{]*)\{/.exec(pickStyles) || ['', ''])[1]
     check(
       'the selected voice matches the ambient chip, not the gold wash',
       /rgba\(232, 196, 122, 0\.16\)/.test(voiceRule) &&
         /rgba\(232, 196, 122, 0\.55\)/.test(voiceRule) &&
         /var\(--gold-soft\)/.test(voiceRule) &&
         /font-weight:\s*600/.test(voiceRule) &&
-        !/\.voice-chip\.on/.test(goldWashSelector),
+        !/\.voice-chip\.on/.test(goldWash),
       voiceRule || '.voice-chip.on rule not found'
     )
     check(
       'the mini settings panel has its own gold top rule',
       /\.prayer-tune \{[^}]*border-top-color:\s*rgba\(232, 196, 122, 0\.45\)/.test(pickStyles),
       'the panel needs a visible edge in dim light'
+    )
+    check(
+      'the mini settings panel is frosted, not clear',
+      /\.prayer-tune \{[^}]*rgba\(9, 25, 16, 0\.95\)/.test(pickStyles),
+      'at 0.86 the panel read as a clear window over the prayer backdrop'
     )
     check(
       'dawn-scene supporting copy is dark on the light blue sky',

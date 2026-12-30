@@ -344,6 +344,40 @@ for (const width of [470, 520]) {
     }
   })
 
+  await t(`@${width}px the nav play button keeps one colour in every state`, async () => {
+    // Computed, not source: the same button used to be gold on Home, dark
+    // on Earth, gold again after Stop and dark after Pause. Toggle the
+    // classes on the live element so all three states are measured against
+    // the same cascade, without needing to start a prayer.
+    const states = await page.evaluate(() => {
+      const el = document.querySelector('.nav-play')
+      if (!el) throw new Error('.nav-play not found')
+      const snap = () => {
+        const cs = getComputedStyle(el)
+        return {
+          color: cs.color,
+          fill: cs.webkitTextFillColor || cs.getPropertyValue('-webkit-text-fill-color'),
+          bg: cs.backgroundImage
+        }
+      }
+      const out = {}
+      for (const cls of ['', 'on', 'paused']) {
+        el.className = `nav-play ${cls}`.trim()
+        out[cls || 'idle'] = snap()
+      }
+      el.className = 'nav-play'
+      return out
+    })
+    const idle = states.idle
+    if (!idle.color.includes('243, 226, 176')) throw new Error(`unexpected ink ${idle.color}`)
+    if (!idle.bg.includes('18, 48, 31')) throw new Error(`unexpected fill ${idle.bg}`)
+    for (const [name, s] of Object.entries(states)) {
+      if (s.color !== idle.color || s.fill !== idle.fill || s.bg !== idle.bg) {
+        throw new Error(`${name} diverges: ${JSON.stringify(s)} vs ${JSON.stringify(idle)}`)
+      }
+    }
+  })
+
   await context.close()
 }
 
