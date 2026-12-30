@@ -122,10 +122,30 @@ ws.on('message', (raw) => {
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m.result); pending.delete(m.id) }
   else if (m.method) events.push(m)
 })
-const send = (method, params = {}) => new Promise((res) => {
+// Every CDP call needs a deadline. Without one, a page whose assets 404 while
+// the edge is still warming can leave a send() unresolved for the whole deploy
+// spawn timeout (180s), turning a 5-second smoke failure into three minutes of
+// hanging before the retry policy even gets to run. 12s is generous for a
+// local or live CDP round trip and bounds the whole smoke to its wait loops.
+const CDP_TIMEOUT_MS = 12000
+const send = (method, params = {}) => new Promise((res, rej) => {
   const i = ++id
-  pending.set(i, res)
-  ws.send(JSON.stringify({ id: i, method, params }))
+  const t = setTimeout(() => {
+    pending.delete(i)
+    rej(new Error(`CDP ${method} timed out after ${CDP_TIMEOUT_MS}ms`))
+  }, CDP_TIMEOUT_MS)
+  pending.set(i, (r) => { clearTimeout(t); res(r) })
+  try {
+    ws.send(JSON.stringify({ id: i, method, params }))
+  } catch (e) {
+    clearTimeout(t)
+    pending.delete(i)
+    rej(e)
+  }
+})
+ws.on('close', () => {
+  for (const [, settle] of pending) settle({})
+  pending.clear()
 })
 const evaljs = async (expr) => {
   const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })
