@@ -32,7 +32,11 @@ try {
     await page.evaluate(() => {
       location.hash = '#/earth'
     })
-    await page.waitForSelector('.earth-canvas canvas', { timeout: 20000 })
+    // 60s, not 20s: the same cold-chunk budget as test-resource-motion. On
+    // 2026-12-30 a loaded 4-core CI runner missed this 20s wait on a commit
+    // that never touched WebGL (the canvas either appears or the feature is
+    // broken; the timeout should not be what fails the job).
+    await page.waitForSelector('.earth-canvas canvas', { timeout: 60000 })
     await settle(page, 3000)
     const beforeLoss = await readLive(page)
     note(`before loss:    earthCanvas=${beforeLoss.earthCanvas} canvases=${beforeLoss.domCanvases} contexts=${beforeLoss.contexts}`)
