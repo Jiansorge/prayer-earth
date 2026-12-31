@@ -13,7 +13,7 @@
 // newly-recorded prayer down the no-audio path - silent on a phone that has no
 // TTS voices at all. It looked like broken audio rather than a stale index,
 // because nothing in the failure said "cache".
-const CACHE = 'prayer-earth-v26'
+const CACHE = 'prayer-earth-v27'
 const CORE = [
   '/',
   '/index.html',
@@ -27,7 +27,7 @@ const CORE = [
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/apple-touch-icon-180.png',
-  '/land-mask.png'
+  '/land-mask.png?v=50m'
 ]
 
 self.addEventListener('install', (e) => {

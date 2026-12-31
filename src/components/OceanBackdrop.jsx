@@ -39,6 +39,16 @@ const deep = Array.from({ length: 5 }, () => ({
   hue: rnd2() < 0.5 ? '80,200,255' : '60,255,210',
   ph: rnd2() * Math.PI * 2
 }))
+// 2026-12-30: a few soft sea-fans / kelp along the lower edge so the home
+// ocean has a quiet foreground. Own seed keeps deep/rays/bubbles/fish/sparks
+// unchanged; bounded to the bottom ~14%, no per-frame allocations.
+const rnd3 = mulberry(9761)
+const seaFans = Array.from({ length: 7 }, () => ({
+  x: 0.04 + rnd3() * 0.92,
+  h: 0.06 + rnd3() * 0.08,
+  lean: (rnd3() - 0.5) * 0.04,
+  ph: rnd3() * Math.PI * 2
+}))
 
 function drawOcean(ctx, dpr, t, reduced, size) {
   const { w, h } = size
@@ -138,6 +148,27 @@ function drawOcean(ctx, dpr, t, reduced, size) {
     ctx.lineTo(fx + s * 1.7, fy - s * 0.5)
     ctx.lineTo(fx + s * 1.7, fy + s * 0.5)
     ctx.closePath()
+    ctx.fill()
+  }
+
+  // Soft sea-fans along the bottom: a dark silhouette with a faint
+  // bioluminescent tip, swaying slowly. Bounded to the lower edge, no new
+  // canvases or per-frame arrays.
+  for (const f of seaFans) {
+    const bx = f.x * w
+    const fh = f.h * h
+    const sway = Math.sin(t * 0.5 + f.ph) * 6
+    const tipX = bx + f.lean * w + sway
+    const tipY = h - fh
+    ctx.strokeStyle = 'rgba(8, 36, 48, 0.55)'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(bx, h)
+    ctx.quadraticCurveTo(bx + f.lean * w + sway * 0.4, h - fh * 0.6, tipX, tipY)
+    ctx.stroke()
+    ctx.fillStyle = 'rgba(120, 235, 215, 0.24)'
+    ctx.beginPath()
+    ctx.arc(tipX, tipY, 2.2, 0, Math.PI * 2)
     ctx.fill()
   }
 

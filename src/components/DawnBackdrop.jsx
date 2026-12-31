@@ -55,6 +55,26 @@ function drawDawn(ctx, dpr, t, reduced, size) {
   glow.addColorStop(1, 'rgba(255,255,255,0)')
   ctx.fillStyle = glow
   ctx.fillRect(0, 0, w, h)
+  // 2026-12-30: two bounded concentric aura rings give the sun a layered
+  // peach/gold halo instead of one flat wash. Bounded arcs in `screen` mode
+  // (no extra full-screen blend pass), so weak devices keep the same budget.
+  ctx.globalCompositeOperation = 'screen'
+  const aura = ctx.createRadialGradient(sx, sy, sr * 0.75, sx, sy, sr * 3.1)
+  aura.addColorStop(0, 'rgba(255,214,138,0.34)')
+  aura.addColorStop(0.55, 'rgba(255,176,132,0.16)')
+  aura.addColorStop(1, 'rgba(255,176,132,0)')
+  ctx.fillStyle = aura
+  ctx.beginPath()
+  ctx.arc(sx, sy, sr * 3.1, 0, Math.PI * 2)
+  ctx.fill()
+  const rim = ctx.createRadialGradient(sx, sy, sr * 0.92, sx, sy, sr * 1.55)
+  rim.addColorStop(0, 'rgba(255,250,225,0.55)')
+  rim.addColorStop(1, 'rgba(255,230,170,0)')
+  ctx.fillStyle = rim
+  ctx.beginPath()
+  ctx.arc(sx, sy, sr * 1.55, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.globalCompositeOperation = 'source-over'
   const sunCore = ctx.createRadialGradient(sx - sr * 0.25, sy - sr * 0.25, 0, sx, sy, sr * pulse)
   sunCore.addColorStop(0, 'rgba(255,252,235,1)')
   sunCore.addColorStop(1, 'rgba(255,222,150,0.9)')
@@ -79,21 +99,36 @@ function drawDawn(ctx, dpr, t, reduced, size) {
   }
   ctx.globalCompositeOperation = 'source-over'
 
-  // drifting clouds, warm-tinted near the horizon
+  // drifting clouds, warm-tinted near the horizon. 2026-12-30: layered puffs
+  // with a shaded underside and a soft lit crown read as volume rather than
+  // two flat ellipses. Same 10 precomputed clouds, two gradients each.
   for (const c of clouds) {
     const cx = ((c.x + t * c.v) % 1.3 - 0.15) * w
+    const cy = c.y * h
     const cw = c.w * w
     const ch = cw * 0.28
-    const tint = c.warm ? 'rgba(255,230,190,0.55)' : 'rgba(255,255,255,0.6)'
-    const cg = ctx.createRadialGradient(cx, c.y * h, 0, cx, c.y * h, cw)
-    cg.addColorStop(0, tint)
-    cg.addColorStop(1, 'rgba(255,255,255,0)')
+    const tint = c.warm ? '255,230,190' : '255,255,255'
+    // warm shadow under the belly
+    const shade = ctx.createRadialGradient(cx, cy + ch * 0.45, 0, cx, cy + ch * 0.45, cw * 0.95)
+    shade.addColorStop(0, c.warm ? 'rgba(210,160,130,0.26)' : 'rgba(160,175,205,0.24)')
+    shade.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = shade
+    ctx.beginPath()
+    ctx.ellipse(cx, cy + ch * 0.35, cw * 0.92, ch * 0.75, 0, 0, Math.PI * 2)
+    ctx.fill()
+    const cg = ctx.createRadialGradient(cx - cw * 0.12, cy - ch * 0.25, 0, cx, cy, cw)
+    cg.addColorStop(0, `rgba(${tint},${c.warm ? 0.62 : 0.68})`)
+    cg.addColorStop(0.7, `rgba(${tint},${c.warm ? 0.34 : 0.38})`)
+    cg.addColorStop(1, `rgba(${tint},0)`)
     ctx.fillStyle = cg
     ctx.beginPath()
-    ctx.ellipse(cx, c.y * h, cw, ch, 0, 0, Math.PI * 2)
+    ctx.ellipse(cx, cy, cw, ch, 0, 0, Math.PI * 2)
     ctx.fill()
     ctx.beginPath()
-    ctx.ellipse(cx + cw * 0.4, c.y * h - ch * 0.4, cw * 0.55, ch * 0.8, 0, 0, Math.PI * 2)
+    ctx.ellipse(cx + cw * 0.4, cy - ch * 0.4, cw * 0.55, ch * 0.8, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.beginPath()
+    ctx.ellipse(cx - cw * 0.38, cy - ch * 0.18, cw * 0.45, ch * 0.62, 0, 0, Math.PI * 2)
     ctx.fill()
   }
 
@@ -128,6 +163,17 @@ function drawDawn(ctx, dpr, t, reduced, size) {
     ctx.beginPath()
     ctx.ellipse(cx, cy, r, r * 0.4, 0, 0, Math.PI * 2)
     ctx.fill()
+  }
+  // 2026-12-30: fine sun-glitter dashes inside the reflection column give
+  // the water surface detail without another full-width pass; 12 short
+  // strokes, no allocations.
+  for (let i = 0; i < 12; i++) {
+    const yy = seaY + ((i + 0.6) / 12) * (h - seaY)
+    const spread = (0.015 + (i / 12) * 0.11) * w
+    const off = Math.sin(t * (1.1 + i * 0.13) + i * 2.4) * spread * 0.35
+    const len = (0.008 + (i % 4) * 0.006) * w
+    ctx.fillStyle = `rgba(255,248,220,${reduced ? 0.18 : 0.14 + 0.18 * (0.5 + 0.5 * Math.sin(t * 2 + i))})`
+    ctx.fillRect(sx + off - len * 0.5, yy, len, 1.2)
   }
   // gentle wave lines
   for (let i = 0; i < 7; i++) {

@@ -57,6 +57,18 @@ const gold = Array.from({ length: 5 }, () => ({
 // ring. Mystic keeps its own voice - a violet-lit moon over aurora veils,
 // no ring - but now has a bright, structured centre of attention.
 const moon = { x: 0.78, y: 0.3, r: 0.085 }
+// 2026-12-30: a small stand of glowing moon-flowers along the lower edge, so
+// the home backdrop has something living to anchor its bottom. Own seed so
+// stars/nebulae/veils/motes keep their exact layouts; 9 blooms with bounded
+// radial halos and plain ellipses, no extra full-screen blend pass.
+const rnd3 = mulberry(5150)
+const flowers = Array.from({ length: 9 }, () => ({
+  x: 0.06 + rnd3() * 0.88,
+  y: 0.84 + rnd3() * 0.13,
+  r: 0.012 + rnd3() * 0.012,
+  ph: rnd3() * Math.PI * 2,
+  warm: rnd3() < 0.4
+}))
 
 function drawMystic(ctx, dpr, t, reduced, size) {
   const { w, h } = size
@@ -187,6 +199,40 @@ function drawMystic(ctx, dpr, t, reduced, size) {
   ctx.beginPath()
   ctx.arc(ox, oy, or, 0, Math.PI * 2)
   ctx.fill()
+
+  // Moon-flowers at the bottom: a soft glow, a curved stem and five petals
+  // per bloom. Sway is one sin() each; all drawing is bounded to the lower
+  // ~20% of the canvas and the composite is restored before the motes.
+  for (const f of flowers) {
+    const fx = f.x * w + Math.sin(t * 0.4 + f.ph) * 3
+    const fy = f.y * h
+    const fr = f.r * Math.min(w, h)
+    const tint = f.warm ? '255,225,170' : '205,185,255'
+    ctx.globalCompositeOperation = 'screen'
+    const halo = ctx.createRadialGradient(fx, fy, 0, fx, fy, fr * 3.2)
+    halo.addColorStop(0, `rgba(${tint},0.26)`)
+    halo.addColorStop(1, `rgba(${tint},0)`)
+    ctx.fillStyle = halo
+    ctx.fillRect(fx - fr * 3.2, fy - fr * 3.2, fr * 6.4, fr * 6.4)
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.strokeStyle = 'rgba(120, 150, 130, 0.28)'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(fx, fy + fr * 0.3)
+    ctx.quadraticCurveTo(fx + fr * 0.2, fy + fr * 1.8, fx - fr * 0.1, h)
+    ctx.stroke()
+    ctx.fillStyle = `rgba(${tint},${reduced ? 0.28 : 0.2 + 0.1 * (0.5 + 0.5 * Math.sin(t * 0.9 + f.ph))})`
+    for (let p = 0; p < 5; p++) {
+      const a = (p / 5) * Math.PI * 2 + t * 0.08
+      ctx.beginPath()
+      ctx.ellipse(fx + Math.cos(a) * fr * 0.55, fy + Math.sin(a) * fr * 0.55, fr * 0.65, fr * 0.32, a, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.fillStyle = 'rgba(255, 250, 230, 0.55)'
+    ctx.beginPath()
+    ctx.arc(fx, fy, fr * 0.24, 0, Math.PI * 2)
+    ctx.fill()
+  }
 
   for (const m of motes) {
     const yy = ((m.y - t * m.vy) % 1 + 1) % 1

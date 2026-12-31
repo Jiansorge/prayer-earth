@@ -205,7 +205,7 @@ const stripComments = (text) =>
   const s = readFileSync(file, 'utf8')
   const cssAll = readFileSync(path.join(ROOT, 'src/styles.css'), 'utf8')
   check('the no-WebGL Earth uses the real land mask',
-    /url\(['"]\/land-mask\.png['"]\)/.test(cssAll))
+    /url\(['"]\/land-mask\.png(?:\?[^'"]*)?['"]\)/.test(cssAll))
   check('the no-WebGL Earth draws the live prayer lights',
     /useStore\(\(s\) => s\.lights\)/.test(s) && /efg-light/.test(s))
   check('the no-WebGL Earth is used by both the page and the backdrop',
@@ -2122,10 +2122,9 @@ const stripComments = (text) =>
     check(
       'the nav play button has one dark theme in every view and state',
       /\.nav \.nav-play \{[^}]*linear-gradient\(135deg, #12301f, #07150f\)[^}]*var\(--gold-soft\)/.test(pickStyles) &&
-        !/\.app\[data-view/.test(pickStyles) &&
+        !/\.app\[data-view='earth'\] \.nav-play/.test(pickStyles) &&
         !/\.nav-play\.on/.test(goldWash) &&
-        !/\.nav \.nav-play\.paused \{[^}]*(background|color):/.test(pickStyles) &&
-        !/data-view=\{view\}/.test(readFileSync(path.join(ROOT, 'src/App.jsx'), 'utf8')),
+        !/\.nav \.nav-play\.paused \{[^}]*(background|color):/.test(pickStyles),
       'gold on home, dark on earth, gold after stop and dark after pause are four readings of one button'
     )
     const voiceRule = ((pickStyles.match(/\.voice-chip\.on \{[^}]*\}/) || [''])[0]).replace(/\s+/g, ' ')
@@ -2177,6 +2176,102 @@ const stripComments = (text) =>
       'warming pad was actually transposed down',
       warmNotes.length === 6 && Math.max(...warmNotes) <= 523.25 && warmNotes[0] < 98,
       JSON.stringify(warmNotes)
+    )
+  }
+
+  // --- 2026-12-30 iPad report + theme/art polish ---------------------------
+  {
+    const lookSrc = readFileSync(path.join(ROOT, 'src/components/SettingsLook.jsx'), 'utf8')
+    const appSrc = readFileSync(path.join(ROOT, 'src/App.jsx'), 'utf8')
+    const themeIds = [...lookSrc.matchAll(/\{ id: '(\w+)', emoji:/g)].map((m) => m[1])
+    check(
+      'themes are listed in the requested order',
+      themeIds.join(',') === 'space,ocean,temple,nature,dawn,mystic',
+      themeIds.join(',') || 'theme list not found'
+    )
+    check(
+      'the lazy backdrop map follows the picker order',
+      /const THEME_BACKDROPS = \{\s*space:[\s\S]*?ocean:[\s\S]*?temple:[\s\S]*?nature:[\s\S]*?dawn:[\s\S]*?mystic:/.test(appSrc) &&
+        /data-view=\{view\}/.test(appSrc),
+      'theme scoping needs data-view on .app'
+    )
+    check(
+      'dawn dark ink stays on Home; prayer copy stays light',
+      !/\.app\[data-theme='dawn'\] \.(page-title|subtitle|hint|row h2)/.test(pickStyles) &&
+        [
+          /\.app\[data-theme='dawn'\]\[data-view='home'\] \.page-title/,
+          /\.app\[data-theme='dawn'\]\[data-view='home'\] \.subtitle/,
+          /\.app\[data-theme='dawn'\]\[data-view='home'\] \.hint/
+        ].every((re) => re.test(pickStyles)) &&
+        /\.prayer-page \.back-row \.subline \{[^}]*rgba\(226, 236, 255, 0\.9\)/.test(pickStyles),
+      'the dark dawn sky only exists on Home; prayer view always has a dark globe'
+    )
+    check(
+      'supporting copy pins its WebKit fill to its own colour, and mystic footer is bright',
+      [
+        /\.subtitle \{[^}]*-webkit-text-fill-color:\s*currentColor/,
+        /\.hint \{[^}]*-webkit-text-fill-color:\s*currentColor/,
+        /\.picker-sub \{[^}]*-webkit-text-fill-color:\s*currentColor/,
+        /\.picker-row-sub \{[^}]*-webkit-text-fill-color:\s*currentColor/,
+        /\.app\[data-theme='mystic'\]\[data-view='home'\] \.home-hint[\s\S]{0,160}?rgba\(241, 245, 232, 0\.92\)/
+      ].every((re) => re.test(pickStyles)),
+      'WebKit inherits -webkit-text-fill-color; currentColor stops dark-on-dark on iPad'
+    )
+    const sw = readFileSync(path.join(ROOT, 'public/sw.js'), 'utf8')
+    const maskGen = readFileSync(path.join(ROOT, 'scripts/generate-land-mask.mjs'), 'utf8')
+    check(
+      'the static globe uses the denser 50m coastline mask with a fresh cache key',
+      /ne_50m_land\.geojson/.test(maskGen) &&
+        /url\('\/land-mask\.png\?v=50m'\)/.test(pickStyles) &&
+        /'\/land-mask\.png\?v=50m'/.test(sw) &&
+        /const CACHE = 'prayer-earth-v27'/.test(sw) &&
+        /\.earth-fallback-compact \.efg \{[^}]*opacity:\s*0\.74/.test(pickStyles),
+      '50m vertices at the same 2048x1024 size: sharper coastlines, no extra device memory'
+    )
+    const sceneSrc = readFileSync(path.join(ROOT, 'src/three/EarthScene.js'), 'utf8')
+    check(
+      'the Earth moon carries a baked maria and stipple pattern',
+      /const maria = \[/.test(sceneSrc) && /const srnd = \(\) =>/.test(sceneSrc) &&
+        sceneSrc.indexOf('const maria = [') > sceneSrc.indexOf('buildMoon() {') &&
+        sceneSrc.indexOf('const maria = [') < sceneSrc.indexOf('const tex = new THREE.CanvasTexture(c)'),
+      'baked once into the existing 160x160 texture, zero per-frame cost'
+    )
+    const natureSrc = readFileSync(path.join(ROOT, 'src/components/NatureBackdrop.jsx'), 'utf8')
+    check(
+      'nature mountains have a foreground ridge and lit crest detail',
+      /ridge\('rgba\(6, 14, 18, 0\.92\)', h \* 0\.024, h \* 0\.94, 53\)/.test(natureSrc) &&
+        /rgba\(255, 240, 210, 0\.11\)/.test(natureSrc) &&
+        /rgba\(0, 0, 0, 0\.12\)/.test(natureSrc),
+      'own seed leaves the three existing ridges and the shared PRNG stream intact'
+    )
+    const dawnSrc = readFileSync(path.join(ROOT, 'src/components/DawnBackdrop.jsx'), 'utf8')
+    const oceanSrc = readFileSync(path.join(ROOT, 'src/components/OceanBackdrop.jsx'), 'utf8')
+    check(
+      'dawn adds a layered aura, cloud volume and water glitter',
+      /const aura = ctx\.createRadialGradient\(sx, sy, sr \* 0\.75/.test(dawnSrc) &&
+        /const rim = ctx\.createRadialGradient\(sx, sy, sr \* 0\.92/.test(dawnSrc) &&
+        /const shade = ctx\.createRadialGradient\(cx, cy \+ ch \* 0\.45/.test(dawnSrc) &&
+        /fine sun-glitter dashes/.test(dawnSrc),
+      'bounded arcs and 12 short strokes; no new full-screen screen pass'
+    )
+    check(
+      'mystic and ocean gain subtle bottom foregrounds',
+      /const flowers = Array\.from\(\{ length: 9 \}/.test(
+        readFileSync(path.join(ROOT, 'src/components/MysticBackdrop.jsx'), 'utf8')
+      ) &&
+        /const seaFans = Array\.from\(\{ length: 7 \}/.test(oceanSrc),
+      'new PRNG seeds keep every existing backdrop layout unchanged'
+    )
+    const amb = readFileSync(path.join(ROOT, 'src/audio/ambience.js'), 'utf8')
+    const wildlife = (/_wildlife\(bus, stops, kind, horizon = 30\) \{([\s\S]*?)\n  \}/.exec(amb) || ['', ''])[1]
+    check(
+      'reiki hoots and warm chirps, randomised on the audio timeline',
+      /this\._wildlife\(tb, s, 'owl'\)/.test(amb) &&
+        /this\._wildlife\(b, s, 'cricket'\)/.test(amb) &&
+        /Math\.random\(\)/.test(wildlife) &&
+        !/setInterval\(/.test(wildlife) &&
+        /clearTimeout\(timer\)/.test(wildlife),
+      'timeline events render in OfflineAudioContext and teardown cancels the re-arm'
     )
   }
 

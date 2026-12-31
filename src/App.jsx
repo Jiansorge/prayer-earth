@@ -21,13 +21,14 @@ const CelebrateToast = lazy(() => import('./components/CelebrateToast.jsx'))
 const KeyboardHelp = lazy(() => import('./components/KeyboardHelp.jsx'))
 
 // Each theme backdrop loads only when that theme is selected.
+// Listed in the same order as the theme picker in SettingsLook.
 const THEME_BACKDROPS = {
-  mystic: lazy(() => import('./components/MysticBackdrop.jsx')),
-  nature: lazy(() => import('./components/NatureBackdrop.jsx')),
   space: lazy(() => import('./components/SpaceBackdrop.jsx')),
-  temple: lazy(() => import('./components/TempleBackdrop.jsx')),
   ocean: lazy(() => import('./components/OceanBackdrop.jsx')),
-  dawn: lazy(() => import('./components/DawnBackdrop.jsx'))
+  temple: lazy(() => import('./components/TempleBackdrop.jsx')),
+  nature: lazy(() => import('./components/NatureBackdrop.jsx')),
+  dawn: lazy(() => import('./components/DawnBackdrop.jsx')),
+  mystic: lazy(() => import('./components/MysticBackdrop.jsx'))
 }
 
 import { useT, RTL_LOCALES } from './i18n.js'
@@ -358,7 +359,10 @@ export default function App() {
   return (
     <>
     <a href="#main" className="skip-link">{t('a11y.skip')}</a>
-    <div className="app" data-scene={view === 'home' && theme === 'nature' ? scene : undefined} data-theme={theme}>
+    {/* data-view lets the Dawn theme's dark-on-light-sky copy stay on Home,
+        where its bright backdrop is rendered; Prayer and Earth always have a
+        dark globe behind them and must keep light ink (iPad 8 report). */}
+    <div className="app" data-view={view} data-scene={view === 'home' && theme === 'nature' ? scene : undefined} data-theme={theme}>
       <div className="sky" />
       {view === 'home' && (
         <Suspense fallback={null}>

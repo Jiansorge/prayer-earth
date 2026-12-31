@@ -205,10 +205,31 @@ function drawScene(ctx, w, h, scene, t = 0) {
     sh.addColorStop(1, 'rgba(0,0,0,0.35)')
     ctx.fillStyle = sh
     ctx.fill()
+    // 2026-12-30: a lit crest line and a few descending facet strokes give
+    // the silhouettes rock structure instead of flat cut-outs. Reuses `pts`
+    // (no new PRNG stream, no new arrays) and every call is a single stroke
+    // pass, so the 24fps / 12fps weak-device budget is untouched.
+    ctx.beginPath()
+    ctx.moveTo(pts[0][0], pts[0][1])
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1])
+    ctx.strokeStyle = 'rgba(255, 240, 210, 0.11)'
+    ctx.lineWidth = 1
+    ctx.stroke()
+    ctx.beginPath()
+    for (let i = 3; i < pts.length - 2; i += 4) {
+      const [x, y] = pts[i]
+      ctx.moveTo(x, y)
+      ctx.lineTo(x + step * 1.6, h)
+    }
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.12)'
+    ctx.stroke()
   }
   ridge(P.ridge[0], h * 0.012, h * 0.82, 11)
   ridge(P.ridge[1], h * 0.015, h * 0.86, 23)
   ridge(P.ridge[2], h * 0.02, h * 0.9, 37)
+  // Fourth, nearest ridge: own seed so the three existing silhouettes and
+  // the shared rnd stream (pines, birds, fireflies) stay exactly as they were.
+  ridge('rgba(6, 14, 18, 0.92)', h * 0.024, h * 0.94, 53)
 
   // pines along the bottom
   ctx.fillStyle = P.pine

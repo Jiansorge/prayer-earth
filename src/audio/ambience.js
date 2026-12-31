@@ -108,13 +108,16 @@ export const BED_HEADROOM = 7.5
 // silently re-unbalance the rack, and the values are testable without an
 // AudioContext - same pattern as BED_HEADROOM and ceilingCurve.
 export const PRESET_TRIM = {
-  reiki: 1.22,
+  // 2026-12-30: the owl/cricket beds step their pads back so the wildlife
+  // carries them; trims re-measured to land ~1 dB below the other five
+  // (gentler without leaving the 1.15x rack).
+  reiki: 1.48,
   ocean: 0.67,
   temple: 1.4,
   rain: 1.04,
   forest: 1.37,
   space: 0.61,
-  warm: 0.86
+  warm: 1.09
 }
 
 export function bedTarget({ level, ambienceLevel, gate }) {
@@ -448,6 +451,97 @@ export class AmbientEngine {
     stops.push(src)
   }
 
+  // 2026-12-30: procedural night wildlife for the two beds that felt "kinda
+  // loud and overwhelming". Events are scheduled on the AudioContext timeline
+  // (never setInterval / a repeating sample), so:
+  //   - every chirp/hoot has randomised count, pitch, gap and stereo pan;
+  //   - OfflineAudioContext's 6s loudness render measures the REAL sound, not
+  //     a silent pad with timers that never fire;
+  //   - every oscillator and gain goes onto `stops`, and a single re-arm timer
+  //     (real-time contexts only) is cancelled by teardown via a stop entry.
+  _wildlife(bus, stops, kind, horizon = 30) {
+    const ctx = this.ctx
+    const t0 = ctx.currentTime + 0.35
+    let t = t0
+    while (t < t0 + horizon) {
+      if (kind === 'cricket') {
+        // A burst of 2-4 chirps; each chirp is 3-5 short high sine pulses.
+        const chirps = 2 + Math.floor(Math.random() * 3)
+        const base = 4100 + Math.random() * 700
+        const pan = (Math.random() - 0.5) * 1.2
+        for (let c = 0; c < chirps; c++) {
+          const ct = t + c * (0.09 + Math.random() * 0.05)
+          const pulses = 3 + Math.floor(Math.random() * 3)
+          const f = base * (0.97 + Math.random() * 0.06)
+          let dest = bus
+          if (ctx.createStereoPanner) {
+            const pn = ctx.createStereoPanner()
+            pn.pan.value = pan
+            pn.connect(bus)
+            dest = pn
+            stops.push(pn)
+          }
+          const osc = ctx.createOscillator()
+          osc.type = 'sine'
+          osc.frequency.value = f
+          const g = ctx.createGain()
+          g.gain.setValueAtTime(0.0001, ct)
+          const peak = 0.006 + Math.random() * 0.003
+          for (let p = 0; p < pulses; p++) {
+            const pt = ct + p * 0.014
+            g.gain.linearRampToValueAtTime(peak, pt + 0.003)
+            g.gain.linearRampToValueAtTime(0.0001, pt + 0.011)
+          }
+          osc.connect(g)
+          g.connect(dest)
+          osc.start(ct)
+          osc.stop(ct + pulses * 0.014 + 0.02)
+          stops.push(osc, g)
+        }
+        t += 0.7 + Math.random() * 2.1
+      } else {
+        // Owl: a 2- or 3-note soft hoot with a gentle downward glide,
+        // 4-11s between calls so it never settles into a loop.
+        const notes = Math.random() < 0.35 ? 3 : 2
+        const base = 360 + Math.random() * 70
+        const pan = (Math.random() - 0.5) * 0.9
+        for (let n = 0; n < notes; n++) {
+          const nt = t + n * (0.48 + Math.random() * 0.12)
+          const dur = 0.34 + Math.random() * 0.12
+          const f0 = base * (n === notes - 1 ? 0.92 : 1)
+          let dest = bus
+          if (ctx.createStereoPanner) {
+            const pn = ctx.createStereoPanner()
+            pn.pan.value = pan
+            pn.connect(bus)
+            dest = pn
+            stops.push(pn)
+          }
+          const osc = ctx.createOscillator()
+          osc.type = 'sine'
+          osc.frequency.setValueAtTime(f0 * 1.04, nt)
+          osc.frequency.exponentialRampToValueAtTime(f0 * 0.94, nt + dur)
+          const g = ctx.createGain()
+          g.gain.setValueAtTime(0.0001, nt)
+          g.gain.linearRampToValueAtTime(0.03, nt + dur * 0.25)
+          g.gain.setValueAtTime(0.03, nt + dur * 0.65)
+          g.gain.linearRampToValueAtTime(0.0001, nt + dur)
+          osc.connect(g)
+          g.connect(dest)
+          osc.start(nt)
+          osc.stop(nt + dur + 0.02)
+          stops.push(osc, g)
+        }
+        t += 4 + Math.random() * 7
+      }
+    }
+    // OfflineAudioContext has no wall clock; re-arm only in a live context.
+    if (typeof ctx.startRendering !== 'function') {
+      const timer = setTimeout(() => this._wildlife(bus, stops, kind, horizon), (horizon - 6) * 1000)
+      stops.push({ disconnect() { clearTimeout(timer) } })
+    }
+  }
+
   // One filter the whole bed passes through before its bus: a per-preset tone
   // stage, so a bed's top can be shaped in one place instead of inside every
   // layer. Pushed onto stops like the rest - a BiquadFilter has no stop(), so
@@ -553,12 +647,20 @@ export class AmbientEngine {
       // version sat - so PRESET_TRIM is unchanged rather than recomputed. The
       // band itself is re-proven on every run: test-audio-ambient renders all
       // seven through OfflineAudioContext and fails above 1.15x (1.012x here).
+      // 2026-12-30, "i dont really like ambient sounds reiki and warm pad...
+      // kinda loud and overwhelming ... make one cricket sounds and the other
+      // real performant bird sounds, maybe an owl or killdeer ... no repetitive
+      // sounds": Reiki becomes an owl-hoot soundscape over a much quieter pad,
+      // Warm (below) becomes crickets. Both pads step back (~30%) so the
+      // wildlife carries the bed instead of fighting a dense chord, and the
+      // trim is re-measured against the rack after the change.
       reiki: (b, s) => {
         const tb = this._tone(b, s, { type: 'notch', freq: 777, q: 1 })
         this.presetTone = tb
-        this._pad(tb, s, { notes: [130.81], gain: 0.02, filter: 220, breathe: 0.03, pulse: 0.12, pulseDepth: 0.24 })
-        this._pad(tb, s, { notes: [196.0, 261.63, 392.0], gain: 0.036, filter: 300, breathe: 0.03, pulse: 0.12, pulseDepth: 0.24 })
-        this._air(tb, s, { gain: 0.024, filter: 'bandpass', freq: 480, q: 0.55, lfo: 0.035, depth: 150 })
+        this._pad(tb, s, { notes: [130.81], gain: 0.016, filter: 220, breathe: 0.03, pulse: 0.12, pulseDepth: 0.24 })
+        this._pad(tb, s, { notes: [196.0, 261.63, 392.0], gain: 0.026, filter: 300, breathe: 0.03, pulse: 0.12, pulseDepth: 0.24 })
+        this._air(tb, s, { gain: 0.018, filter: 'bandpass', freq: 480, q: 0.55, lfo: 0.035, depth: 150 })
+        this._wildlife(tb, s, 'owl')
       },
       // Ocean Hush — low pad under a slowly breathing band of surf noise, with
       // a slow tidal swell.
@@ -670,10 +772,14 @@ export class AmbientEngine {
       // still above the 49 Hz that would vanish on a phone speaker. The
       // air layer is noise (no pitch) and stays at 640 Hz, so the audible
       // surface does not go dark with the chord.
+      // 2026-12-30: crickets instead of a dense chord. The two pads step back
+      // (0.042/0.024 -> 0.03/0.016) and the air thins (0.04 -> 0.028) so
+      // irregular chirps are the surface the listener hears.
       warm: (b, s) => {
-        this._pad(b, s, { notes: [87.31, 103.83, 130.81], gain: 0.042, filter: 460, breathe: 0.04, pulse: 0.125, pulseDepth: 0.45 })
-        this._pad(b, s, { notes: [349.23, 415.3, 523.25], gain: 0.024, filter: 1400, breathe: 0.04, pulse: 0.125, pulseDepth: 0.45 })
-        this._air(b, s, { gain: 0.04, filter: 'bandpass', freq: 640, q: 0.7, lfo: 0.05, depth: 150 })
+        this._pad(b, s, { notes: [87.31, 103.83, 130.81], gain: 0.03, filter: 460, breathe: 0.04, pulse: 0.125, pulseDepth: 0.45 })
+        this._pad(b, s, { notes: [349.23, 415.3, 523.25], gain: 0.016, filter: 1400, breathe: 0.04, pulse: 0.125, pulseDepth: 0.45 })
+        this._air(b, s, { gain: 0.028, filter: 'bandpass', freq: 640, q: 0.7, lfo: 0.05, depth: 150 })
+        this._wildlife(b, s, 'cricket')
       }
     }
   }

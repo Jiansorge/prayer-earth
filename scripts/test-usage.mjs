@@ -454,13 +454,13 @@ ok('settings sheet closes', await c.waitFor(`!document.querySelector('.sheet')`,
 const themeSheet = await openSettings()
 const themeOptions = themeSheet && await c.waitFor(`document.querySelectorAll('.theme-opt').length === 6`, 5000)
 if (themeOptions) {
-  for (const [i, th] of ['mystic', 'nature', 'space', 'temple', 'ocean', 'dawn'].entries()) {
+  for (const [i, th] of ['space', 'ocean', 'temple', 'nature', 'dawn', 'mystic'].entries()) {
     await c.eval(`document.querySelectorAll('.theme-opt')[${i}]?.click()`)
     const okCanvas = await c.waitFor(`document.querySelectorAll('canvas.${th}-backdrop').length === 1`, 15000)
     ok(`theme ${th} mounts its backdrop`, okCanvas)
   }
 } else {
-  for (const th of ['mystic', 'nature', 'space', 'temple', 'ocean', 'dawn']) ok(`theme ${th} mounts its backdrop`, false)
+  for (const th of ['space', 'ocean', 'temple', 'nature', 'dawn', 'mystic']) ok(`theme ${th} mounts its backdrop`, false)
 }
 ok('app alive after cycling every theme', await c.eval(`!!document.querySelector('.app') && !document.body.innerText.includes('A little light flickered')`))
 if (themeSheet) await closeSettings()

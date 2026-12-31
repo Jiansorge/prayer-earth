@@ -344,6 +344,22 @@ for (const width of [470, 520]) {
     }
   })
 
+  await t(`@${width}px themes are listed in the requested order`, async () => {
+    await page.evaluate(() => {
+      if (!document.querySelector('.sheet-body')) document.querySelector('.gear-btn')?.click()
+      document.querySelector('.sheet-body .settings-back')?.click()
+    })
+    await page.waitForSelector('.theme-opt', { timeout: COLD_READY_TIMEOUT })
+    // Emoji order is locale-independent; the labels are translated in 15 locales.
+    const order = await page.evaluate(() =>
+      [...document.querySelectorAll('.theme-opt')].map((el) => el.querySelector('.theme-emoji')?.textContent)
+    )
+    const want = ['🚀', '🌊', '🏛️', '🌲', '🌅', '🌌']
+    if (order.join(' ') !== want.join(' ')) {
+      throw new Error(`got ${order.join(' ')}, wanted ${want.join(' ')}`)
+    }
+  })
+
   await t(`@${width}px the nav play button keeps one colour in every state`, async () => {
     // Computed, not source: the same button used to be gold on Home, dark
     // on Earth, gold again after Stop and dark after Pause. Toggle the

@@ -962,6 +962,33 @@ if (this._readyTimer) clearTimeout(this._readyTimer)
     ctx.beginPath()
     ctx.arc(S / 2, S / 2, R, 0, Math.PI * 2)
     ctx.clip()
+    // 2026-12-30: broad maria + a fine deterministic stipple of small pits,
+    // baked once into this same 160x160 CanvasTexture at build time. No extra
+    // texture upload and no per-frame GPU work, so it stays performant on the
+    // full Earth view while giving the moon a real surface pattern.
+    const maria = [
+      [S * 0.44, S * 0.47, 18], [S * 0.56, S * 0.42, 13], [S * 0.52, S * 0.6, 10]
+    ]
+    for (const [mx, my, mr] of maria) {
+      const mg = ctx.createRadialGradient(mx, my, mr * 0.15, mx, my, mr)
+      mg.addColorStop(0, 'rgba(70, 76, 104, 0.2)')
+      mg.addColorStop(0.65, 'rgba(70, 76, 104, 0.09)')
+      mg.addColorStop(1, 'rgba(70, 76, 104, 0)')
+      ctx.fillStyle = mg
+      ctx.beginPath()
+      ctx.arc(mx, my, mr, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    let seed = 9137
+    const srnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296)
+    ctx.fillStyle = 'rgba(80, 84, 108, 0.16)'
+    for (let i = 0; i < 36; i++) {
+      const a = srnd() * Math.PI * 2
+      const d = Math.sqrt(srnd()) * R * 0.92
+      ctx.beginPath()
+      ctx.arc(S / 2 + Math.cos(a) * d, S / 2 + Math.sin(a) * d, 0.6 + srnd() * 1.1, 0, Math.PI * 2)
+      ctx.fill()
+    }
     const craters = [
       [S * 0.42, S * 0.44, 7], [S * 0.55, S * 0.58, 5], [S * 0.48, S * 0.38, 4],
       [S * 0.6, S * 0.42, 3.5], [S * 0.38, S * 0.55, 3]

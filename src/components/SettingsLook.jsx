@@ -15,12 +15,12 @@ export default function SettingsLook({ theme, setTheme, locale, setLocale }) {
           <div className="field-hint">{t('settings.themeHint')}</div>
           <div className="theme-pick">
             {[
-              { id: 'mystic', emoji: '🌌', label: t('theme.mystic') },
-              { id: 'nature', emoji: '🌲', label: t('theme.nature') },
               { id: 'space', emoji: '🚀', label: t('theme.space') },
-              { id: 'temple', emoji: '🏛️', label: t('theme.temple') },
               { id: 'ocean', emoji: '🌊', label: t('theme.ocean') },
-              { id: 'dawn', emoji: '🌅', label: t('theme.dawn') }
+              { id: 'temple', emoji: '🏛️', label: t('theme.temple') },
+              { id: 'nature', emoji: '🌲', label: t('theme.nature') },
+              { id: 'dawn', emoji: '🌅', label: t('theme.dawn') },
+              { id: 'mystic', emoji: '🌌', label: t('theme.mystic') }
             ].map((th) => (
               <button
                 key={th.id}

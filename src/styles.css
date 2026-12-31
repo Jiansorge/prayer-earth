@@ -712,6 +712,10 @@ h3,
 
 .subtitle {
   color: var(--ink-dim);
+  /* WebKit gives -webkit-text-fill-color precedence over `color` and inherits
+     it. Pinning it to currentColor stops a light supporting copy from being
+     painted dark by an ancestor's fill on Safari/iPad (Dec 30 report). */
+  -webkit-text-fill-color: currentColor;
   font-size: 15px;
   line-height: 1.6;
   font-weight: 300;
@@ -2108,7 +2112,8 @@ html[dir='rtl'] .prayer-edge.right {
   left: 0;
   width: 100%;
   height: 100%;
-  background-image: url('/land-mask.png');
+  /* ?v=50m busts the SW and edge caches of the old 110m coastline mask. */
+  background-image: url('/land-mask.png?v=50m');
   background-size: 50% 100%;
   background-repeat: repeat-x;
   mix-blend-mode: screen;
@@ -2197,13 +2202,15 @@ html[dir='rtl'] .prayer-edge.right {
 
 /* The backdrop variant sits behind the prayer view, so it is dimmer than the
    base 0.75 - but 0.5 left the disc barely separable from the starfield behind
-   the card. This is the ONLY compact rule: a second copy of this selector used
-   to sit above it with opacity 0.75 and width 92vw, and since both are
-   same-specificity the later one silently won, leaving the first as dead code
-   that looked like the value in charge. */
+   the card. Raised 0.62 -> 0.74 on 2026-12-30 alongside the 50m coastline
+   mask: at 0.62 the finer land detail was dimmed back into the starfield on
+   the iPad 8, so the lower-memory static path never looked sharp. This is the
+   ONLY compact rule: a second copy of this selector used to sit above it with
+   opacity 0.75 and width 92vw, and since both are same-specificity the later
+   one silently won, leaving the first as dead code. */
 .earth-fallback-compact .efg {
   width: min(74vmin, 96vw);
-  opacity: 0.62;
+  opacity: 0.74;
 }
 
 /* static (reduced-motion / low-power) starfield: sits where the live WebGL
@@ -2314,6 +2321,7 @@ html[dir='rtl'] .prayer-edge.right {
 .hint {
   font-size: 12px;
   color: rgba(241, 245, 232, 0.72);
+  -webkit-text-fill-color: currentColor;
   text-align: center;
   margin-top: 8px;
 }
@@ -4274,6 +4282,7 @@ textarea:focus-visible {
 
 .picker-sub {
   color: var(--ink-faint);
+  -webkit-text-fill-color: currentColor;
   font-size: 12px;
   margin-top: 4px;
   max-width: 360px;
@@ -4458,6 +4467,7 @@ textarea:focus-visible {
 .picker-row-sub {
   font-size: 11px;
   color: var(--ink-faint);
+  -webkit-text-fill-color: currentColor;
   display: block;
   margin-top: 1px;
   overflow: hidden;
@@ -4648,22 +4658,39 @@ html {
 }
 
 /* On the bright Dawn theme the light gradient headline would wash out, so give
-   it a clean deep-blue solid (no gradient blob) with a soft pale glow. */
-.app[data-theme='dawn'] .home-hero h1,
-.app[data-theme='dawn'] .page-title {
+   it a clean deep-blue solid (no gradient blob) with a soft pale glow.
+   2026-12-30: these dark inks are for the HOME sky ONLY. The Dawn backdrop is
+   rendered only on Home, while Prayer and Earth always have a dark globe
+   behind them; unscoped `.page-title` / `.subtitle` / `.hint` painted the
+   prayer header and "Buddhism / Compassion, stillness..." dark-on-dark on
+   the iPad. Scope every dark Dawn ink to data-view='home'. */
+.app[data-theme='dawn'][data-view='home'] .home-hero h1,
+.app[data-theme='dawn'][data-view='home'] .page-title {
   background: none;
   color: #24346a;
   -webkit-text-fill-color: #24346a;
   text-shadow: 0 1px 10px rgba(255, 252, 240, 0.7), 0 2px 5px rgba(60, 70, 100, 0.25);
 }
-.app[data-theme='dawn'] .subtitle {
+.app[data-theme='dawn'][data-view='home'] .subtitle {
   color: rgba(40, 48, 78, 0.85);
+  -webkit-text-fill-color: rgba(40, 48, 78, 0.85);
 }
-.app[data-theme='dawn'] .row h2 {
+.app[data-theme='dawn'][data-view='home'] .row h2 {
   color: rgba(34, 44, 76, 0.95);
+  -webkit-text-fill-color: rgba(34, 44, 76, 0.95);
 }
-.app[data-theme='dawn'] .hint {
+.app[data-theme='dawn'][data-view='home'] .hint {
   color: rgba(38, 50, 84, 0.85);
+  -webkit-text-fill-color: rgba(38, 50, 84, 0.85);
+}
+/* Mystical home footer: the closing line sits over a dark violet/gold floor,
+   so pin a brighter light ink and its WebKit fill rather than relying on the
+   0.72 alpha default (iPad 8 "footer font dark on dark" report). */
+.app[data-theme='mystic'][data-view='home'] .home-hint,
+.app[data-theme='mystic'][data-view='home'] .hint {
+  color: rgba(241, 245, 232, 0.92);
+  -webkit-text-fill-color: rgba(241, 245, 232, 0.92);
+  text-shadow: 0 1px 8px rgba(4, 5, 13, 0.8);
 }
 .app[data-theme='dawn'] .card,
 .app[data-theme='dawn'] .life-card {

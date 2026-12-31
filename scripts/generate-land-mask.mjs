@@ -1,19 +1,24 @@
-// Rasterize Natural Earth 110m land polygons into public/land-mask.png
+// Rasterize Natural Earth land polygons into public/land-mask.png
 // (white=land, black=ocean). Authoritative coastline data — no RGB
 // classification, so narrow seas like the Red Sea and Persian Gulf are correct.
 //
 //   node scripts/generate-land-mask.mjs
 //
-// Expects scripts/data/ne_110m_land.geojson (Natural Earth 110m land). If it
-// is missing, falls back to classifying the day texture (see the fallback
-// path in this file).
+// 2026-12-30: prefers Natural Earth 50m (ne_50m_land.geojson) over 110m.
+// The output stays 2048x1024, so device memory and download size are
+// unchanged, but the coastline vertices are ~12x denser - the static globe
+// on a 4-core iPad looked low-res because 110m coastlines are coarse, not
+// because the PNG was small. Falls back to 110m, then to classifying the
+// day texture (see the fallback path in this file).
 import sharp from 'sharp'
 import fs from 'fs'
 
 const OUT = 'public/land-mask.png'
 const W = 2048
 const H = 1024
-const GEOJSON = 'scripts/data/ne_110m_land.geojson'
+const GEOJSON = fs.existsSync('scripts/data/ne_50m_land.geojson')
+  ? 'scripts/data/ne_50m_land.geojson'
+  : 'scripts/data/ne_110m_land.geojson'
 
 const lon2x = (lon) => (((lon + 180) / 360) * W).toFixed(2)
 const lat2y = (lat) => (((90 - lat) / 180) * H).toFixed(2)
