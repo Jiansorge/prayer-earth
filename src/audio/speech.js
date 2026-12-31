@@ -357,10 +357,13 @@ class SpeechEngine {
     return await load
   }
 
-  // The shared output stage: the ambience engine's limiter when available (so
-  // the loud bed + voice never sum past 1.0), else the raw destination.
+  // The recorded voice's own output stage: the ambience engine's voiceBus
+  // (straight to the WaveShaper ceiling) when available. It must NOT use the
+  // bed's limiter - an 18:1 compressor there made turning up the ambient bed
+  // duck the prayer voice (2026-12-31 report). The ceiling still guarantees
+  // bed + voice cannot clip.
   _outNode(ctx) {
-    return ambient.limiter || ctx.destination
+    return ambient.voiceBus || ambient.ceiling || ambient.limiter || ctx.destination
   }
 
   // Hands a decoded phrase to the shared WebAudio graph with the same gentle

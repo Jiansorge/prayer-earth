@@ -109,15 +109,18 @@ export const BED_HEADROOM = 7.5
 // AudioContext - same pattern as BED_HEADROOM and ceilingCurve.
 export const PRESET_TRIM = {
   // 2026-12-30: the owl/cricket beds step their pads back so the wildlife
-  // carries them; trims re-measured to land ~1 dB below the other five
-  // (gentler without leaving the 1.15x rack).
-  reiki: 1.48,
+  // carries them; trims re-measured to land ~1 dB below the other five.
+  // 2026-12-31: "lets also turn down warming pad and reiki drift by 50%" -
+  // both trims halved again (1.48 -> 0.74, 1.09 -> 0.545) so the two
+  // wildlife beds are an intentionally quiet ~half-level tier. The other five
+  // keep their 1.15x rack; test-audio-ambient pins the tier explicitly.
+  reiki: 0.74,
   ocean: 0.67,
   temple: 1.4,
   rain: 1.04,
   forest: 1.37,
   space: 0.61,
-  warm: 1.09
+  warm: 0.545
 }
 
 export function bedTarget({ level, ambienceLevel, gate }) {
@@ -201,6 +204,7 @@ export class AmbientEngine {
     // is what creates the context) read undefined rather than null.
     this.limiter = null
     this.ceiling = null
+    this.voiceBus = null
     this.level = 0
     // The room mute as the engine sees it: 1 playing, 0 muted. Not a loudness
     // slider - that is ambienceLevel, read live in setLevel().
@@ -271,6 +275,15 @@ export class AmbientEngine {
         this.chanBus = this.ctx.createGain()
         this.chanBus.gain.value = this.gate
         this.chanBus.connect(this.limiter)
+        // 2026-12-31: the recorded voice used to connect to `limiter` too, so
+        // turning up the bed drove 18:1 gain reduction on the shared
+        // compressor and made the prayer voice quieter ("turning up ambient
+        // sound makes prayer voice more quiet"). Its own bus goes straight to
+        // the WaveShaper ceiling: bed and voice stay independent, and their sum
+        // still cannot clip. speech.js reads this node via _outNode().
+        this.voiceBus = this.ctx.createGain()
+        this.voiceBus.gain.value = 1
+        this.voiceBus.connect(this.ceiling)
       } catch {
         return Promise.resolve()
       }

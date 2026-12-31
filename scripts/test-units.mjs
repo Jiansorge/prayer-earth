@@ -2275,6 +2275,31 @@ const stripComments = (text) =>
     )
   }
 
+  // --- 2026-12-31 iPad diagnostics: static globe square + voice ducking -----
+  {
+    const efgRule = ((pickStyles.match(/\.efg \{[^}]*\}/) || [''])[0]).replace(/\s+/g, ' ')
+    const spinRule = ((pickStyles.match(/\.efg-spin \{[^}]*\}/) || [''])[0]).replace(/\s+/g, ' ')
+    check(
+      'the static globe clips its composited land strip with clip-path',
+      /border-radius:\s*50%/.test(efgRule) &&
+        /overflow:\s*hidden/.test(efgRule) &&
+        /clip-path:\s*circle\(50% at 50% 50%\)/.test(efgRule) &&
+        !/will-change/.test(spinRule),
+      'WebKit escaped border-radius on the promoted 400% strip, painting a square around the circle'
+    )
+    const speechSrc = readFileSync(path.join(ROOT, 'src/audio/speech.js'), 'utf8')
+    const ambSrc31 = readFileSync(path.join(ROOT, 'src/audio/ambience.js'), 'utf8')
+    const outNode = (/_outNode\(ctx\) \{([\s\S]*?)\n  \}/.exec(speechSrc) || ['', ''])[1]
+    check(
+      'the prayer voice bypasses the bed compressor and reaches the ceiling',
+      /ambient\.voiceBus/.test(outNode) &&
+        !/return ambient\.limiter/.test(outNode) &&
+        /this\.voiceBus = this\.ctx\.createGain\(\)/.test(ambSrc31) &&
+        /this\.voiceBus\.connect\(this\.ceiling\)/.test(ambSrc31),
+      'the shared 18:1 limiter ducked the voice whenever the ambient bed rose'
+    )
+  }
+
   // --- Reported fixes from the 2026-12-06 staging review -------------------
   // Each of these was a real field bug; the checks are derived from the source
   // so a revert fails loudly instead of shipping quietly.

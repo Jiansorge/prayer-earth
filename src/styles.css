@@ -2025,6 +2025,12 @@ html[dir='rtl'] .prayer-edge.right {
   transform: translate(-50%, -50%);
   border-radius: 50%;
   overflow: hidden;
+  /* 2026-12-31 iPad 8 Safari: border-radius + overflow:hidden did NOT clip
+     the promoted .efg-spin child (will-change: transform, 400% wide, with a
+     mix-blend-mode: screen land layer). WebKit painted the land strip as a
+     SQUARE around the circular .efg-shade/.efg-atmo - "a square of the globe
+     with a circle inside". clip-path clips composited descendants reliably. */
+  clip-path: circle(50% at 50% 50%);
   /* ocean body */
   background:
     radial-gradient(circle at 34% 28%, #1d5f6d 0%, #123f63 46%, #08203f 74%, #030b1c 100%);
@@ -2074,7 +2080,9 @@ html[dir='rtl'] .prayer-edge.right {
   animation-name: efg-rotate;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
-  will-change: transform;
+  /* No will-change here: promoting this 400%-wide strip to its own layer was
+     what let WebKit escape .efg's border-radius clip on iPad 8. The transform
+     animation already composites smoothly without it. */
 }
 
 @keyframes efg-rotate {

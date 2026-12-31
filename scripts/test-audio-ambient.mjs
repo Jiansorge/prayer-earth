@@ -443,15 +443,102 @@ try {
     })
     const levels = Object.entries(loudness)
     const rmsList = levels.map(([, v]) => v)
+    const coreIds = ['ocean', 'temple', 'rain', 'forest', 'space']
+    const core = coreIds.map((id) => loudness[id])
+    const coreLo = Math.min(...core)
+    const coreHi = Math.max(...core)
+    const quietIds = ['reiki', 'warm']
+    const quietHi = Math.max(...quietIds.map((id) => loudness[id]))
     const lo = Math.min(...rmsList)
     const hi = Math.max(...rmsList)
     note(`loudness: ` + levels.map(([k, v]) => `${k}=${v.toFixed(4)}`).join(' ') +
-      ` spread=${(hi / lo).toFixed(3)}x`)
-    t('all seven ambient beds render at the same loudness', () => {
-      assert(lo > 0, 'a bed rendered silent: ' + JSON.stringify(loudness))
-      assert(hi / lo <= 1.15,
-        `bed spread ${(hi / lo).toFixed(2)}x > 1.15x - a preset drifted off the rack: ` +
+      ` core=${(coreHi / coreLo).toFixed(3)}x quiet=${(quietHi / coreLo).toFixed(3)}x`)
+    // The five core beds keep the original 1.15x equal-loudness rack. On
+    // 2026-12-31 the reader asked to "turn down warming pad and reiki drift
+    // by 50%" after the owl/cricket retune, so those two are now an
+    // intentionally quieter tier (~0.5x of the core), pinned here so a later
+    // trim "rebalance" cannot quietly put them back at full volume.
+    t('the five core beds stay on the loudness rack', () => {
+      assert(coreLo > 0, 'a bed rendered silent: ' + JSON.stringify(loudness))
+      assert(coreHi / coreLo <= 1.15,
+        `core bed spread ${(coreHi / coreLo).toFixed(2)}x > 1.15x - a preset drifted off the rack: ` +
         JSON.stringify(Object.fromEntries(levels.map(([k, v]) => [k, +v.toFixed(4)]))))
+    })
+    t('reiki and warm sit in the deliberately quiet half-level tier', () => {
+      const share = quietHi / coreLo
+      assert(share >= 0.3 && share <= 0.62,
+        `quiet tier ${share.toFixed(3)}x of core - expected ~0.5x (50% down): ` +
+        JSON.stringify(Object.fromEntries(levels.map(([k, v]) => [k, +v.toFixed(4)]))))
+      assert(lo > 0, 'a bed rendered silent: ' + JSON.stringify(loudness))
+    })
+
+    // ---- 2026-12-31: raising the bed must not duck the prayer voice --------
+    // The voice used to connect to ambient.limiter, the same 18:1 compressor
+    // the bed fed, so turning up the ambient slider drove gain reduction on
+    // the recitation. Render a 1000Hz "voice" through speech._outNode() with
+    // the bed silent vs loud and measure the tone component: it must be the
+    // same. Bed peak is kept under the 0.7 ceiling knee so the two sum cleanly.
+    const voiceIso = await page.evaluate(async () => {
+      const { AmbientEngine, ceilingCurve } = await import('/src/audio/ambience.js')
+      const { speech } = await import('/src/audio/speech.js')
+      const sr = 44100
+      const toneAmp = (d, freq, from, to) => {
+        const coeff = 2 * Math.cos((2 * Math.PI * freq) / sr)
+        let s1 = 0, s2 = 0
+        for (let i = from; i < to; i++) {
+          const s = d[i] + coeff * s1 - s2
+          s2 = s1; s1 = s
+        }
+        const power = s1 * s1 + s2 * s2 - coeff * s1 * s2
+        return Math.sqrt(Math.max(0, power)) / (to - from)
+      }
+      const render = async (bedGain) => {
+        const ctx = new OfflineAudioContext(1, sr * 4, sr)
+        const e = new AmbientEngine()
+        e.ctx = ctx
+        e.limiter = ctx.createDynamicsCompressor()
+        e.limiter.threshold.value = -14
+        e.limiter.knee.value = 10
+        e.limiter.ratio.value = 18
+        e.limiter.attack.value = 0.006
+        e.limiter.release.value = 0.32
+        e.ceiling = ctx.createWaveShaper()
+        e.ceiling.curve = ceilingCurve()
+        e.ceiling.connect(ctx.destination)
+        e.limiter.connect(e.ceiling)
+        e.master = ctx.createGain()
+        e.master.gain.value = bedGain
+        e.master.connect(e.limiter)
+        e.voiceBus = ctx.createGain()
+        e.voiceBus.gain.value = 1
+        e.voiceBus.connect(e.ceiling)
+        window.__ambient.voiceBus = e.voiceBus
+        try {
+          const voice = ctx.createOscillator()
+          voice.frequency.value = 1000
+          const vg = ctx.createGain()
+          vg.gain.value = 0.15
+          voice.connect(vg)
+          vg.connect(speech._outNode(ctx))
+          voice.start()
+          voice.stop(sr * 4)
+          e.buildPreset('ocean')
+          const out = await ctx.startRendering()
+          return toneAmp(out.getChannelData(0), 1000, sr, sr * 3)
+        } finally {
+          window.__ambient.voiceBus = null
+        }
+      }
+      return { low: await render(0), high: await render(2.0) }
+    })
+    note(`voice isolation: bed0=${voiceIso.low.toFixed(4)} bedHigh=${voiceIso.high.toFixed(4)} ` +
+      `ratio=${(voiceIso.high / voiceIso.low).toFixed(3)}`)
+    t('turning up the bed does not duck the prayer voice', () => {
+      assert(voiceIso.low > 0.001, `voice tone did not render: ${JSON.stringify(voiceIso)}`)
+      const ratio = voiceIso.high / voiceIso.low
+      assert(Math.abs(ratio - 1) <= 0.02,
+        `voice level changed by ${((ratio - 1) * 100).toFixed(1)}% when the bed rose - ` +
+        'the voice is still routed through the bed compressor: ' + JSON.stringify(voiceIso))
     })
 
     // ---- four reports, pinned where they were fixed -----------------------

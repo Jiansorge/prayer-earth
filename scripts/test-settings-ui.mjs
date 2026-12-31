@@ -394,6 +394,34 @@ for (const width of [470, 520]) {
     }
   })
 
+  await t(`@${width}px the static globe clips its spinning land strip to a circle`, async () => {
+    // 2026-12-31 iPad 8 Safari: border-radius + overflow:hidden did not clip
+    // the promoted .efg-spin strip, so green land painted a SQUARE around the
+    // circular .efg-shade/.efg-atmo. Verify the computed clip in a real cascade.
+    await context.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+        if (type === 'webgl2') return null
+        return original.call(this, type, ...args)
+      }
+    })
+    await page.goto(`${APP}/?webgl-fallback-test=1#/pray/buddhism/mani`, { waitUntil: 'load' })
+    await page.waitForSelector('.efg', { timeout: COLD_READY_TIMEOUT })
+    const clip = await page.evaluate(() => {
+      const efg = document.querySelector('.efg')
+      const spin = document.querySelector('.efg-spin')
+      return {
+        clipPath: getComputedStyle(efg).clipPath,
+        overflow: getComputedStyle(efg).overflow,
+        radius: getComputedStyle(efg).borderRadius,
+        willChange: getComputedStyle(spin).willChange
+      }
+    })
+    if (!/circle\(/.test(clip.clipPath)) throw new Error(`.efg clipPath=${clip.clipPath}`)
+    if (clip.overflow !== 'hidden') throw new Error(`.efg overflow=${clip.overflow}`)
+    if (clip.willChange !== 'auto') throw new Error(`.efg-spin willChange=${clip.willChange}`)
+  })
+
   await context.close()
 }
 
