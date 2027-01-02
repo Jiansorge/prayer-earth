@@ -2298,6 +2298,11 @@ const stripComments = (text) =>
         /this\.voiceBus\.connect\(this\.ceiling\)/.test(ambSrc31),
       'the shared 18:1 limiter ducked the voice whenever the ambient bed rose'
     )
+    check(
+      'the prayer stage keeps its 0.68 frosted fill',
+      /\.prayer-stage \{[^}]*rgba\(15, 20, 48, 0\.68\)/.test(pickStyles),
+      'the 2027-01-01 2% transparency retune should not drift back or over-darken'
+    )
   }
 
   // --- Reported fixes from the 2026-12-06 staging review -------------------
